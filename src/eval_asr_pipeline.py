@@ -8,6 +8,7 @@ end-to-end scam recall, benign FPR, per-chunk latency (ms), and time-to-first-al
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import re
 import sys
@@ -30,6 +31,13 @@ PRIMARY_BROWSER_ASR = "shamim1122/whisper-small-bangla-onnx"
 CODE_SWITCHED_ASR = "the-blue-panther/whisper-small-benglish"
 OFFLINE_REFERENCE_ASR = "bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium"
 FALLBACK_TINY_ASR = "openai/whisper-tiny"
+
+ASR_GENERATION_KWARGS: dict[str, Any] = {
+    "language": "bn",
+    "task": "transcribe",
+    "max_new_tokens": 96,
+    "no_repeat_ngram_size": 3,
+}
 
 _BN_DIGIT_TRANSLATION = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _WER_PUNCT_RE = re.compile(r"[।.,!?;:\"'`~@#$%^&*()\[\]{}<>/\\|_+=\-–—]+")
@@ -299,6 +307,28 @@ def evaluate_clip_stream(
     )
 
 
+def _resolve_whisper_generation_config(model_id: str, model: Any) -> Any:
+    """Resolve a multilingual Whisper GenerationConfig with cleared legacy forced_decoder_ids."""
+    from transformers import GenerationConfig
+
+    lower_id = model_id.lower()
+    if "medium" in lower_id:
+        base_repo = "openai/whisper-medium"
+    elif "tiny" in lower_id:
+        base_repo = "openai/whisper-tiny"
+    else:
+        base_repo = "openai/whisper-small"
+
+    try:
+        gen_cfg = GenerationConfig.from_pretrained(base_repo)
+    except Exception:
+        gen_cfg = copy.deepcopy(getattr(model, "generation_config", GenerationConfig()))
+
+    gen_cfg.forced_decoder_ids = None
+    model.generation_config = gen_cfg
+    return gen_cfg
+
+
 def _load_asr_transcriber(model_id: str) -> Callable[[np.ndarray], tuple[str, float]]:
     """Load ONNX or Transformers Whisper model and return a timed chunk transcriber."""
     try:
@@ -328,12 +358,16 @@ def _load_asr_transcriber(model_id: str) -> Callable[[np.ndarray], tuple[str, fl
             decoder_with_past_file_name="decoder_model_merged_quantized.onnx",
             use_merged=True,
         )
-        forced_ids = processor.get_decoder_prompt_ids(language="bengali", task="transcribe")
+        gen_cfg = _resolve_whisper_generation_config(model_id, model)
 
         def _transcribe_onnx(chunk_samples: np.ndarray) -> tuple[str, float]:
             t0 = time.perf_counter()
             inputs = processor(chunk_samples, sampling_rate=TARGET_SR, return_tensors="pt")
-            gen_ids = model.generate(inputs.input_features, forced_decoder_ids=forced_ids)
+            gen_ids = model.generate(
+                inputs.input_features,
+                generation_config=gen_cfg,
+                **ASR_GENERATION_KWARGS,
+            )
             text = processor.batch_decode(gen_ids, skip_special_tokens=True)[0]
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             return text, elapsed_ms
@@ -354,14 +388,18 @@ def _load_asr_transcriber(model_id: str) -> Callable[[np.ndarray], tuple[str, fl
     processor = AutoProcessor.from_pretrained(model_id)
     model = AutoModelForSpeechSeq2Seq.from_pretrained(model_id, torch_dtype=dtype).to(device)
     model.eval()
-    forced_ids = processor.get_decoder_prompt_ids(language="bengali", task="transcribe")
+    gen_cfg = _resolve_whisper_generation_config(model_id, model)
 
     def _transcribe_pt(chunk_samples: np.ndarray) -> tuple[str, float]:
         t0 = time.perf_counter()
         inputs = processor(chunk_samples, sampling_rate=TARGET_SR, return_tensors="pt")
         feats = inputs.input_features.to(device=device, dtype=dtype)
         with torch.no_grad():
-            gen_ids = model.generate(feats, forced_decoder_ids=forced_ids)
+            gen_ids = model.generate(
+                feats,
+                generation_config=gen_cfg,
+                **ASR_GENERATION_KWARGS,
+            )
         text = processor.batch_decode(gen_ids, skip_special_tokens=True)[0]
         if device == "cuda":
             torch.cuda.synchronize()
@@ -511,6 +549,7 @@ def run_asr_pipeline_eval(
         "onnx_dir": str(onnx_dir),
         "evaluated_clips": len(manifest),
         "chunk_budget_ms": chunk_budget_ms,
+        "generation_config": dict(ASR_GENERATION_KWARGS),
         "asr_models": model_reports,
     }
 

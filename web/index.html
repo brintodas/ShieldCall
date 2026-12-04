@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShieldCall BD — On-Device Bangla &amp; Banglish MFS Scam Guardian</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%230f766e' d='M32 4L8 14v18c0 15.6 10.2 26.9 24 30 13.8-3.1 24-14.4 24-30V14L32 4z'/%3E%3Cpath fill='%23ffffff' d='M28.5 41.2L19 31.7l3.5-3.5 6 6 13-13 3.5 3.5-16.5 16.5z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1>ShieldCall BD</h1>
+          <p class="subtitle">On-Device Bangla &amp; Banglish MFS Scam Guardian · Zero Server Uploads</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="pill pill-privacy" title="All detection runs locally in your browser">100% Client-Side</span>
+        <span class="pill pill-license" title="BanglaBERT / BanglishBERT / BanglaPhish-2026 research license">CC BY-NC-SA 4.0 Research</span>
+      </div>
+    </div>
+
+    <div class="helpline-strip">
+      <div class="container helpline-inner">
+        <span class="helpline-label">Official BD MFS Helplines (Shortcodes Only):</span>
+        <div class="helpline-chips">
+          <span class="helpline-chip"><strong>bKash</strong> <code>16247</code></span>
+          <span class="helpline-chip"><strong>Nagad</strong> <code>16167</code></span>
+          <span class="helpline-chip"><strong>Rocket</strong> <code>16216</code></span>
+          <span class="helpline-chip"><strong>Upay</strong> <code>16268</code></span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="container tab-bar" role="tablist" aria-label="ShieldCall BD Modes">
+      <button class="tab-btn active" role="tab" id="tab-sms" aria-selected="true" aria-controls="panel-sms" data-tab="sms">
+        1. SMS / WhatsApp Checker
+      </button>
+      <button class="tab-btn" role="tab" id="tab-replay" aria-selected="false" aria-controls="panel-replay" data-tab="replay">
+        2. Scam Call Replay &amp; ASR Traces
+      </button>
+      <button class="tab-btn" role="tab" id="tab-mic" aria-selected="false" aria-controls="panel-mic" data-tab="mic">
+        3. Live Mic (Speakerphone)
+      </button>
+      <button class="tab-btn" role="tab" id="tab-bench" aria-selected="false" aria-controls="panel-bench" data-tab="bench">
+        4. Benchmark Dashboard
+      </button>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- TAB 1: SMS / WhatsApp Checker -->
+    <section id="panel-sms" class="tab-panel active" role="tabpanel" aria-labelledby="tab-sms">
+      <div class="panel-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Check Suspicious Bangla / Banglish Message</h2>
+              <p class="muted">Detects OTP/PIN phishing, fake customer-care impersonation, urgent threats, and wrong-number refund scams offline in your browser.</p>
+            </div>
+            <span id="scorer-status-badge" class="badge badge-neutral">Loading local scorer...</span>
+          </div>
+
+          <div class="preset-bar" aria-label="Example Messages">
+            <span class="preset-label">Quick Examples:</span>
+            <button type="button" class="preset-btn preset-scam" data-preset="otp_impersonation">Scam: bKash Support + OTP</button>
+            <button type="button" class="preset-btn preset-scam" data-preset="deceptive_warning">Scam: Deceptive Warning + Code</button>
+            <button type="button" class="preset-btn preset-scam" data-preset="wrong_refund">Scam: Wrong-Number Refund</button>
+            <button type="button" class="preset-btn preset-scam" data-preset="banglish_urgency">Scam: Banglish Account Lock</button>
+            <button type="button" class="preset-btn preset-benign" data-preset="benign_warning">Benign: Official Safety SMS</button>
+            <button type="button" class="preset-btn preset-benign" data-preset="benign_family">Benign: Family Dinner Split</button>
+          </div>
+
+          <label for="sms-input" class="sr-only">Paste SMS or WhatsApp message</label>
+          <textarea
+            id="sms-input"
+            class="message-textarea"
+            rows="5"
+            placeholder="এখানে সন্দেহজনক SMS, WhatsApp মেসেজ, অথবা ফোনের কথা বাংলা বা Banglish-এ লিখুন বা পেস্ট করুন..."
+          ></textarea>
+
+          <div class="controls-row">
+            <div class="engine-select-wrap">
+              <label for="sms-engine-select">Detection Engine:</label>
+              <select id="sms-engine-select" class="select-input">
+                <option value="hybrid_char_wb" selected>Hybrid Core (char_wb + Rules + Fusion)</option>
+                <option value="rules_only">Deterministic Rules Only (rules.js + fusion.js)</option>
+                <option value="onnx_int8">Optional Browser INT8 ONNX (model_int8.onnx)</option>
+              </select>
+            </div>
+            <div class="action-buttons">
+              <button type="button" id="sms-clear-btn" class="btn btn-secondary">Clear</button>
+              <button type="button" id="sms-analyze-btn" class="btn btn-primary">Analyze Message</button>
+            </div>
+          </div>
+
+          <details id="onnx-loader-box" class="onnx-details">
+            <summary>Optional: Load Fine-Tuned BanglaBERT INT8 ONNX in Browser (177.7 MB, WASM)</summary>
+            <div class="onnx-loader-body">
+              <p class="muted small">
+                By default, ShieldCall BD runs our trained <code>char_wb</code> + Rule Fusion core (&lt; 2 ms, zero 178 MB download)
+                which matched BanglaBERT INT8 at <strong>100% held-out scam recall / 0% FPR</strong>. To run the neural transformer directly in browser WASM via
+                <code>onnxruntime-web</code> + <code>@huggingface/transformers</code>, select your exported <code>model_int8.onnx</code> or provide a HF Hub URL:
+              </p>
+              <div class="onnx-inputs">
+                <label class="file-label">
+                  Local <code>model_int8.onnx</code>:
+                  <input type="file" id="onnx-file-input" accept=".onnx" />
+                </label>
+                <div class="url-load-row">
+                  <input type="url" id="onnx-url-input" class="text-input" placeholder="https://huggingface.co/.../resolve/main/model_int8.onnx" />
+                  <button type="button" id="onnx-load-url-btn" class="btn btn-secondary btn-sm">Load URL</button>
+                </div>
+              </div>
+              <p id="onnx-load-status" class="small muted">ONNX WASM status: Not loaded (using lightweight local scorer).</p>
+            </div>
+          </details>
+        </div>
+
+        <div class="card result-card" aria-live="polite">
+          <div class="risk-gauge-header">
+            <div id="sms-alert-pill" class="alert-pill alert-green">
+              <span class="alert-dot"></span>
+              <span id="sms-alert-level">Green — Safe / No Scam Signals</span>
+            </div>
+            <span id="sms-latency-badge" class="badge badge-neutral">0.0 ms</span>
+          </div>
+
+          <div class="score-summary-grid">
+            <div class="stat-box">
+              <span class="stat-label">Classifier Risk Score</span>
+              <strong id="sms-neural-score" class="stat-value">0.0%</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Decision Path</span>
+              <strong id="sms-escalation-reason" class="stat-value code-text">benign_green</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Deterministic Rules</span>
+              <strong id="sms-rule-status" class="stat-value">0 Triggered</strong>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h3>Tactic Breakdown</h3>
+            <div id="sms-tactics-list" class="tactics-bars"></div>
+          </div>
+
+          <div class="section-block">
+            <h3>Highlighted Trigger Phrases</h3>
+            <div id="sms-highlighted-text" class="highlighted-preview muted">
+              Enter or choose a message to inspect matched rules and highlighted phrases.
+            </div>
+          </div>
+
+          <div id="sms-safety-advice" class="advice-box advice-green">
+            <strong>Guidance:</strong> No suspicious MFS scam patterns detected. Still never share PIN/OTP codes on phone calls.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Built-in Bangla Scam Call Replay -->
+    <section id="panel-replay" class="tab-panel" role="tabpanel" aria-labelledby="tab-replay" hidden>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Built-In Bangla Scam Call Replay</h2>
+            <p class="muted">Play real 16 kHz evaluation WAV clips and observe chunk-by-chunk VAD risk escalation (notice how deceptive warnings stay Green until the scam request arrives).</p>
+          </div>
+          <span class="badge badge-neutral" id="replay-clip-count">4 Demo Clips</span>
+        </div>
+
+        <div id="replay-clip-selector" class="clip-selector-grid"></div>
+
+        <div class="replay-stage">
+          <div class="replay-audio-box">
+            <div class="replay-meta">
+              <strong id="replay-active-title">Select a clip</strong>
+              <span id="replay-active-meta" class="muted small"></span>
+            </div>
+            <audio id="replay-audio" controls preload="metadata"></audio>
+            <div class="replay-controls">
+              <button type="button" id="replay-play-btn" class="btn btn-primary">Play Call Replay</button>
+              <button type="button" id="replay-simulate-btn" class="btn btn-secondary">Simulate Full Chunk Stream</button>
+              <button type="button" id="replay-reset-btn" class="btn btn-secondary">Reset</button>
+            </div>
+          </div>
+
+          <div class="replay-risk-box">
+            <div class="risk-gauge-header">
+              <div id="replay-alert-pill" class="alert-pill alert-green">
+                <span class="alert-dot"></span>
+                <span id="replay-alert-level">Green — Listening...</span>
+              </div>
+              <span id="replay-time-to-alert" class="badge badge-neutral">TTFA: --</span>
+            </div>
+            <p class="small muted">Cumulative rolling transcript analyzed locally at each VAD chunk:</p>
+            <div id="replay-rolling-transcript" class="highlighted-preview muted">Press Play or Simulate Full Chunk Stream to start chunk analysis.</div>
+            <div id="replay-chunk-timeline" class="chunk-timeline"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-lg">
+        <div class="card-header">
+          <div>
+            <h2>Clean vs. Speakerphone-Degraded ASR Trace Comparison</h2>
+            <p class="muted">Real outputs from <code>results/asr_pipeline_eval.json</code> showing actual Whisper transcripts on 16 kHz clean audio vs. 300–3400 Hz speakerphone-degraded audio.</p>
+          </div>
+          <div class="engine-select-wrap">
+            <label for="asr-trace-model-select">ASR Model:</label>
+            <select id="asr-trace-model-select" class="select-input"></select>
+          </div>
+        </div>
+
+        <div id="asr-trace-summary" class="kpi-strip"></div>
+        <div id="asr-trace-cards" class="trace-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Live Mic (Speakerphone Simulator) -->
+    <section id="panel-mic" class="tab-panel" role="tabpanel" aria-labelledby="tab-mic" hidden>
+      <div class="panel-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Live Mic — Speakerphone Scam Detector (<code>bn-BD</code>)</h2>
+              <p class="muted">Uses your browser's built-in Web Speech API (zero 290 MB model download) and evaluates rolling Bangla speech locally.</p>
+            </div>
+            <span id="mic-support-badge" class="badge badge-neutral">Checking Web Speech API...</span>
+          </div>
+
+          <div class="privacy-notice">
+            <strong>Strict Transient Privacy:</strong> Audio is processed directly by your browser's speech recognizer; ShieldCall BD stores zero audio files, sets zero cookies, and sends nothing to any backend server.
+          </div>
+
+          <div id="mic-fallback-banner" class="advice-box advice-yellow" hidden>
+            <strong>Browser Fallback Notice:</strong> Web Speech API (<code>SpeechRecognition</code> / <code>webkitSpeechRecognition</code>) is not available in this browser or context. Use Chrome/Edge over HTTPS or localhost, or use the live utterance simulator below.
+          </div>
+
+          <div class="controls-row mt-md">
+            <div class="action-buttons">
+              <button type="button" id="mic-start-btn" class="btn btn-primary">Start Listening (bn-BD)</button>
+              <button type="button" id="mic-stop-btn" class="btn btn-secondary" disabled>Stop Mic</button>
+              <button type="button" id="mic-clear-btn" class="btn btn-secondary">Clear Transcript</button>
+            </div>
+            <span id="mic-listening-status" class="badge badge-neutral">Idle</span>
+          </div>
+
+          <div class="section-block">
+            <label for="mic-transcript-box" class="small muted">Live Rolling Transcript (Editable for Speakerphone Noise Simulation):</label>
+            <textarea
+              id="mic-transcript-box"
+              class="message-textarea"
+              rows="4"
+              placeholder="মাইক্রোফোন চালু করে বাংলায় বলুন অথবা নিচের বাটন দিয়ে লাইভ কল সিমুলেট করুন..."
+            ></textarea>
+            <div class="preset-bar mt-sm">
+              <span class="preset-label">Simulate Speakerphone Stream:</span>
+              <button type="button" class="preset-btn preset-scam" id="mic-sim-scam-btn">Simulate Scam Caller Chunk</button>
+              <button type="button" class="preset-btn preset-benign" id="mic-sim-benign-btn">Simulate Benign Family Call</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card result-card" aria-live="polite">
+          <div class="risk-gauge-header">
+            <div id="mic-alert-pill" class="alert-pill alert-green">
+              <span class="alert-dot"></span>
+              <span id="mic-alert-level">Green — Listening Safe</span>
+            </div>
+            <span id="mic-latency-badge" class="badge badge-neutral">0.0 ms</span>
+          </div>
+
+          <div class="score-summary-grid">
+            <div class="stat-box">
+              <span class="stat-label">Classifier Risk Score</span>
+              <strong id="mic-neural-score" class="stat-value">0.0%</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Decision Path</span>
+              <strong id="mic-escalation-reason" class="stat-value code-text">benign_green</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Detected Rules</span>
+              <strong id="mic-rule-status" class="stat-value">0 Triggered</strong>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <h3>Active Tactics</h3>
+            <div id="mic-tactics-list" class="tactics-bars"></div>
+          </div>
+
+          <div class="section-block">
+            <h3>Highlighted Speech Spans</h3>
+            <div id="mic-highlighted-text" class="highlighted-preview muted">
+              Speak into your microphone or run the speakerphone simulation to view live detections.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Benchmark Dashboard -->
+    <section id="panel-bench" class="tab-panel" role="tabpanel" aria-labelledby="tab-bench" hidden>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Real Benchmark Dashboard (Loaded Dynamically from <code>results/*.json</code>)</h2>
+            <p class="muted">Zero hardcoded or mocked numbers. Missing result JSONs automatically display as <code>Pending</code> per SPEC.md Rule 3.</p>
+          </div>
+          <span id="bench-sync-status" class="badge badge-neutral">Loading JSONs...</span>
+        </div>
+
+        <div id="bench-kpi-grid" class="kpi-strip"></div>
+      </div>
+
+      <div class="card mt-lg">
+        <div class="card-header">
+          <div>
+            <h3>1. Held-Out Unseen Family Split (<code>test_heldout_families.jsonl</code>)</h3>
+            <p class="muted" id="bench-dataset-caption">Loading split metadata...</p>
+          </div>
+          <div class="engine-select-wrap">
+            <label for="bench-view-select">Text View:</label>
+            <select id="bench-view-select" class="select-input">
+              <option value="combined" selected>Combined (Bangla + Banglish)</option>
+              <option value="bangla_only">Bangla Only (text_bn)</option>
+              <option value="banglish_only">Banglish Only (text_banglish)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="bench-table" id="bench-heldout-table">
+            <thead>
+              <tr>
+                <th>Model / System</th>
+                <th>Mode / Norm</th>
+                <th>Scam Recall</th>
+                <th>Benign FPR</th>
+                <th>Macro-F1</th>
+                <th>Tactic Macro-F1</th>
+                <th>p95 Latency</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="chart-section mt-md">
+          <h4>Macro-F1 vs. Benign FPR Comparison</h4>
+          <div id="bench-bar-chart" class="bar-chart"></div>
+        </div>
+      </div>
+
+      <div class="panel-grid mt-lg">
+        <div class="card">
+          <h3>2. OOD Generalization (<code>Xrenes/BanglaPhish-2026</code>)</h3>
+          <p class="muted small">Exposes style-overfitting when switching to unseen formal/banking Bengali phishing SMS corpora.</p>
+          <div class="table-wrap mt-sm">
+            <table class="bench-table" id="bench-ood-table">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>View / Norm</th>
+                  <th>OOD Macro-F1</th>
+                  <th>OOD Scam Recall</th>
+                  <th>OOD Benign FPR</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>3. INT8 ONNX Compression &amp; Parity (<code>csebuetnlp/banglabert</code>)</h3>
+          <p class="muted small">MatMul-only QUInt8 dynamic quantization preserving calibrated logits (embeddings &amp; classifier excluded).</p>
+          <div id="bench-onnx-summary" class="mt-sm"></div>
+        </div>
+      </div>
+
+      <div class="card mt-lg">
+        <h3>4. Full-Pipeline Noisy Speech Evaluation (Clean vs. Speakerphone-Degraded ASR)</h3>
+        <p class="muted small">End-to-end Whisper transcription followed by INT8 ONNX + rules/fusion strictly on noisy ASR output text.</p>
+        <div class="table-wrap mt-sm">
+          <table class="bench-table" id="bench-asr-table">
+            <thead>
+              <tr>
+                <th>ASR Model</th>
+                <th>Condition</th>
+                <th>Corpus WER</th>
+                <th>WER Delta</th>
+                <th>Scam Recall</th>
+                <th>Benign FPR</th>
+                <th>Chunk p95 Latency</th>
+                <th>Median TTFA</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div id="bench-asr-ablation-note" class="advice-box advice-yellow mt-md" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>ShieldCall BD</strong> — Privacy-First Bangla/Banglish MFS Scam Research Prototype.
+        <code>csebuetnlp/banglabert</code>, <code>banglishbert</code>, and <code>BanglaPhish-2026</code> are non-commercial (<code>CC BY-NC-SA 4.0</code> / <code>CC BY-NC 4.0</code>).
+      </p>
+      <p class="muted small">Deployable on GitHub Pages or Hugging Face Static Spaces with zero backend servers.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

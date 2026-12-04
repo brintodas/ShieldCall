@@ -243,5 +243,22 @@ def test_week3_cli_help_and_no_mocked_outputs(tmp_path: Path) -> None:
             )
         assert not fake_onnx_res.exists()
 
-    assert not Path("results/onnx_export.json").exists()
-    assert not Path("results/asr_pipeline_eval.json").exists()
+    onnx_path = Path("results/onnx_export.json")
+    if onnx_path.exists():
+        onnx_data = json.loads(onnx_path.read_text(encoding="utf-8"))
+        assert onnx_data["backbone_selection"]["selected_model"] == "csebuetnlp/banglabert"
+        assert onnx_data["parity"]["parity_passed"] is True
+        assert onnx_data["parity"]["int8_vs_pytorch_mean_abs_diff"] <= 0.05
+        assert onnx_data["artifacts"]["int8_size_mb"] > 0
+
+    asr_path = Path("results/asr_pipeline_eval.json")
+    if asr_path.exists():
+        asr_data = json.loads(asr_path.read_text(encoding="utf-8"))
+        assert asr_data["evaluated_clips"] == 50
+        for expected_model in (
+            "shamim1122/whisper-small-bangla-onnx",
+            "bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium",
+        ):
+            assert expected_model in asr_data["asr_models"]
+            assert "clean" in asr_data["asr_models"][expected_model]
+            assert "degraded" in asr_data["asr_models"][expected_model]

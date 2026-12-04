@@ -582,3 +582,151 @@ git push origin main
 ### 2. Fix & Verification
 - Passed `skip_symbolic_shape=True` to `quant_pre_process(...)` in `src/export_onnx.py` (retaining ONNX optimization and standard shape inference while bypassing symbolic shape inference), and recorded `"skip_symbolic_shape": True` in `export_metadata.json`.
 - Re-ran `python3 -m pytest -q` (101 tests passing).
+
+
+
+---
+
+## Entry 11 — 2026-12-05: Week 4 Unified Colab ONNX/ASR Results, Static Web Demo (`web/`), Python-vs-JS Parity Tests & Portfolio `README.md`
+
+### 1. Environment & Tooling
+- **OS / Platform:** macOS (`darwin`)
+- **Python Interpreter:** `/opt/anaconda3/bin/python3` (`Python 3.13.5`)
+- **Node.js Runtime:** `node v24.8.0` (used for automated JS ES-module syntax checks and 1-to-1 Python-vs-JS parity tests)
+- **Web Runtime:** Pure vanilla ES2022 modules + HTML5/CSS3 (zero build bundler, zero backend servers, optional client-side `onnxruntime-web@1.20.1` + `@huggingface/transformers@3.4.0` WASM loader)
+
+---
+
+### 2. Files Created or Modified
+| Path | Status | Purpose |
+| :--- | :--- | :--- |
+| `implementation_plan.md` | Updated | Week 4 implementation plan written before editing files. |
+| `results/onnx_export.json` | Added | Ingested calibrated Colab `csebuetnlp/banglabert` FP32/INT8 ONNX export report (`422.275 MB -> 177.682 MB`, `mean_abs_diff = 0.0192946`, CPU `p95 = 58.80 ms`). |
+| `results/asr_pipeline_eval.json` | Added | Unified 50-clip clean vs. speakerphone-degraded ASR report merging `shamim1122/whisper-small-bangla-onnx` (constrained `GenerationConfig`) and `bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium`, plus `unconstrained_ablation_note` from the pre-fix run. |
+| `src/eval_asr_pipeline.py` | Modified | Added `ASR_GENERATION_KWARGS` (`language="bn"`, `task="transcribe"`, `max_new_tokens=96`, `no_repeat_ngram_size=3`) and `_resolve_whisper_generation_config()` to resolve base OpenAI Whisper `GenerationConfig` (`lang_to_id`/`is_multilingual`) with `forced_decoder_ids=None` cleanly for community Whisper fine-tunes. |
+| `src/build_web_assets.py` | Created | Copies real `results/*.json` into `web/results/`, syncs `data/audio_eval/demo/*.wav` + VAD chunk-aligned `demo_manifest.json` into `web/assets/demo/`, and trains/exports a leak-free `10,000`-feature `char_wb (3-5)` TF-IDF + LogisticRegression artifact (`web/assets/char_wb_logreg.json`, `718 KB`) strictly on `data/processed/train.jsonl`. |
+| `web/rules.js` | Created | Exact 1-to-1 ES-module port of `src/rules.py` (`normalizeDigits`, clause splitter, prohibitive safety-warning guards, OTP/PIN solicitation & `01X` helpline impersonation rules). |
+| `web/fusion.js` | Created | Exact 1-to-1 ES-module port of `src/fusion.py` (`fuseDecision`, exact `0.45`/`0.80`/`0.50` thresholds), plus `CharWbLinearScorer` matching `scikit-learn`'s `_char_wb_ngrams` and lazy-loaded `OnnxBrowserClassifier`. |
+| `web/index.html` | Created | Zero-backend 4-tab UI shell: SMS/WhatsApp Checker, Scam Call Replay & ASR Traces, Live Mic (`bn-BD`), and Benchmark Dashboard (with inline SVG favicon preventing `/favicon.ico` 404s). |
+| `web/styles.css` | Created | Responsive high-contrast MFS security UI (`Green #15803d` / `Yellow #b45309` / `Red #b91c1c`), mobile-friendly tables, bar charts, and trace comparison cards. |
+| `web/app.js` | Created | Controller wiring all 4 modes: preset triggers, XSS-safe DOM `<mark>` span highlighting, VAD chunk stream replay, Web Speech `bn-BD` live recognition + fallback simulator, and dynamic JSON-driven Benchmark Dashboard (`"Pending"` fallback when files are absent). |
+| `web/results/*` & `web/assets/*` | Generated | Built by `python3 -m src.build_web_assets` (`5` result JSONs + `manifest.json`, `4` demo WAVs + chunked `demo_manifest.json`, and `char_wb_logreg.json`). |
+| `.github/workflows/deploy-pages.yml` | Created | One-click GitHub Pages deployment workflow running `python3 -m src.build_web_assets` and publishing `web/`. |
+| `tests/test_week3_pipeline.py` | Modified | Updated `test_week3_cli_help_and_no_mocked_outputs` to schema-validate the real committed `results/onnx_export.json` and merged `results/asr_pipeline_eval.json`. |
+| `tests/test_week4_web.py` | Created | Added 5 tests covering synced web assets, zero hardcoded metrics, Node.js `162/162` exact Python-vs-JS `rules`+`fusion` parity, Node.js vs. `scikit-learn` `char_wb` probability parity (`< 1e-4`), and DOM ID / JSON fetch-path integrity. |
+| `README.md` | Created | Portfolio documentation with Bangladesh Bank Dec 2025 context (`91.3%` unrecovered losses), Mermaid architecture diagram, leak-free methodology, complete real benchmark tables, OOD style-bias & ASR degradation findings, licensing table, and GitHub Pages / HF Static Spaces deploy instructions. |
+
+---
+
+### 3. Plain-English Micro-Decisions
+
+1. **Resolving Missing Whisper `GenerationConfig` Metadata in `src/eval_asr_pipeline.py`:**
+   - *Finding:* Community Whisper fine-tunes (`shamim1122/whisper-small-bangla-onnx` and `bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium`) often strip `lang_to_id` or carry stale `forced_decoder_ids` in their `generation_config.json`. Passing unconstrained decoding caused English translations and decoder repetition loops (`clean_wer = 4.272`, `degraded_wer = 6.267`).
+   - *Fix:* `_resolve_whisper_generation_config()` loads the clean base OpenAI Whisper `GenerationConfig` (`openai/whisper-small` / `openai/whisper-medium`), sets `forced_decoder_ids = None`, assigns it to `model.generation_config`, and enforces `language="bn", task="transcribe", max_new_tokens=96, no_repeat_ngram_size=3`.
+
+2. **Hybrid Local Core (`char_wb_logreg.json`, `718 KB`) vs. Forced `177.7 MB` Browser Download:**
+   - *Why:* Per `SPEC.md` and Bangladeshi mobile bandwidth constraints, loading `178 MB` on page open hurts SMS/WhatsApp Checker usability, whereas our leak-free `char_wb (3-5)` TF-IDF + LogisticRegression + Rule Fusion core already achieves **100.0% scam recall / 0.0% benign FPR** on `test_heldout_families.jsonl`.
+   - *Design:* `src/build_web_assets.py` exports a `10,000`-feature `char_wb` linear scorer (~`718 KB`) for instant `< 2 ms` offline browser inference in Modes 1–3, while `web/fusion.js` retains an optional `OnnxBrowserClassifier` (`onnxruntime-web` WASM + Transformers.js WordPiece) so users can load `model_int8.onnx` locally or via HF URL on demand.
+
+3. **Benchmark Dashboard Integrity (`SPEC.md` Rule 3) & `demo_01` Progressive Chunk Escalation:**
+   - All KPI cards, tables, and charts in Tab 4 read strictly from `./results/*.json` via `fetchJsonSafe()`, falling back to `"Pending"` if missing.
+   - `sync_demo_audio_to_web()` splits text along Bangla/Banglish clause boundaries matching `slice_audio_with_vad` windows so `demo_01_scam_otp.wav` authentically demonstrates Chunk 1–2 safety-warning protection (`Green`) followed by Chunk 3 solicitation escalation (`Red`).
+
+4. **XSS-Safe Span Highlighting with Bangla/ASCII Digit Equivalence:**
+   - `highlightTextWithSpans()` builds `<mark>` and `Text` nodes directly via `document.createElement` (never `innerHTML`) and converts matched ASCII digits (`0-9`) in `matched_spans` into `[0০]–[9৯]` character classes so Bangla digits (`০১৬২৩...`) highlight properly even when rules normalized them during evaluation.
+
+---
+
+### 4. Empirical Findings Added to Week 4 Reports (`results/onnx_export.json` & `results/asr_pipeline_eval.json`)
+
+- **Calibrated INT8 ONNX (`csebuetnlp/banglabert`):**
+  - Model size compressed `57.92%` (`422.275 MB -> 177.682 MB`); CPU `p50 = 45.15 ms`, `p95 = 58.80 ms` (well under `<= 100 ms` target).
+  - Logit calibration preserved: FP32 `max_abs_diff = 2.9e-6`, INT8 `mean_abs_diff = 0.0192946` (`<= 0.05`), binary agreement `99.68%`, fused recall `100.0%`, benign FPR `0.0%`, fused tactic Macro-F1 `0.7070`.
+- **Noisy Speech ASR Audit (`50` Clean vs. `50` Speakerphone-Degraded Clips):**
+  - `bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium`: Clean `corpus_wer = 0.741` (inflated by Bangla spoken-number expansion), `96.0%` scam recall (`24/25`), `8.0%` benign FPR, `8.16 s` median TTFA, `1,582.7 ms` chunk p95. Speakerphone filtering (`300–3400 Hz` bandpass + echo + noise) raised WER to `1.039` (`+0.298`) and dropped recall to `20.0%` (`5/25`) due to phonetic loanword substitutions such as `ওটিপি → অতিথি` ("OTP" -> "guest"), `কোডটা → কোর্টটা`, and `পিন → তিন`.
+  - `shamim1122/whisper-small-bangla-onnx` (8-bit ONNX): Constrained `GenerationConfig` fixed English drift & loops (`WER 4.272 -> 1.155` clean; `6.267 -> 1.282` degraded), but exposed broken UTF-8 byte-level Bangla tokens (`গৠন`, ``) from 8-bit decoder quantization, collapsing scam recall to `4.0%` clean / `0.0%` degraded (`4,853 ms` chunk p95 on CPU).
+
+---
+
+### 5. Errors Encountered & Exact Resolutions
+
+1. **`CLAUSE_SPLIT_RE.split(normalized)` TypeError in `web/rules.js`:**
+   - *Symptom:* Running `pytest` on `tests/test_week4_web.py::test_js_rules_and_fusion_exact_parity_on_heldout_set` immediately caught `TypeError: CLAUSE_SPLIT_RE.split is not a function` (Python `re.Pattern.split(str)` idiom vs. JS `str.split(RegExp)`).
+   - *Fix:* Changed `web/rules.js` line 116 to `normalized.split(CLAUSE_SPLIT_RE)`. Re-running achieved `162/162` exact Python-vs-JS parity across rules, `alert_level`, `escalation_reason`, and `active_tactics`.
+
+2. **Chrome Browser Verification (`Step 6`) Blocked by macOS `EPERM` on `DevToolsActivePort`:**
+   - *Symptom:* Launched local HTTP server (`python3 -m http.server 8765 --directory web`) and invoked Antigravity's `browser` subagent. The `chrome_devtools` MCP server returned `EPERM: permission denied` reading `/Users/brintodas/Library/Application Support/Google/Chrome/DevToolsActivePort` (macOS TCC Files & Folders privacy gate).
+   - *Resolution:* Stopped the background HTTP server cleanly without bypassing macOS permissions or using CLI browser workarounds, added `test_app_js_dom_ids_and_relative_fetches_match_html_and_files()` + `node --check` static checks in `tests/test_week4_web.py`, and documented the macOS Settings step so live interactive Chrome DevTools verification can be re-run once host folder access is granted.
+
+---
+
+### 6. Exact Commands Executed & Test Output
+
+```bash
+python3 -m src.build_web_assets
+# Built web assets in web: 5 result JSONs (['asr_pipeline_eval.json', 'baselines.json', 'neural_eval.json', 'onnx_export.json', 'zeroshot_llm.json']), 4 demo clips, char_wb vocab=10000 (train_rows=1070).
+
+node --check web/app.js web/rules.js web/fusion.js
+# Exit code 0
+
+python3 -m pytest -v
+```
+
+Test summary (`106 passed in 9.80s`):
+```text
+tests/test_baselines_and_pipeline.py: 9 passed
+tests/test_fusion.py: 23 passed
+tests/test_rules.py: 34 passed
+tests/test_schema.py: 21 passed
+tests/test_split_data.py: 7 passed
+tests/test_week3_pipeline.py: 7 passed
+tests/test_week4_web.py: 5 passed
+
+============================= 106 passed in 9.80s ==============================
+```
+
+
+---
+
+## Entry 12 — 2026-12-05: Live Chrome DevTools 4-Tab QA Verification Passed (`0` Console Errors, `0` Failed Fetches)
+
+### 1. Verification Setup
+- **Local Server:** `python3 -m http.server 8765 --directory "/Users/brintodas/Downloads/SheildCall BD/web"` (stopped cleanly after QA)
+- **Browser Runtime:** Google Chrome via `chrome_devtools` MCP (`127.0.0.1:9222`) after granting macOS Chrome `Files & Folders` access and enabling `chrome://inspect/#remote-debugging`
+
+---
+
+### 2. Console & Network Health Audit
+- **Console Errors / Warnings:** `0` (`<no console messages found>` across initial load and all 4-tab interactions)
+- **Failed Network Requests:** `0` (`17/17` requests succeeded: `16` HTTP `200 OK` responses + `1` HTTP `206 Partial Content` range request for `demo_01_scam_otp.wav`), confirming all JSON payloads (`web/assets/char_wb_logreg.json`, `web/assets/demo/demo_manifest.json`, `web/results/{baselines,neural_eval,zeroshot_llm,onnx_export,asr_pipeline_eval}.json`) and demo audio loaded cleanly.
+
+---
+
+### 3. Live Chrome Interactive Results Across All 4 Tabs
+1. **Tab 1 (`1. SMS / WhatsApp Checker`):**
+   - Default `Scam: bKash Support + OTP`: **Red** (`rule_plus_neural_red`, `91.1%` score, `1.50 ms`), rules `[otp_pin_request, non_official_helpline]`, highlighted spans (`০১৭১২৩৪৫৬৭৮`, `৫ সংখ্যার পিন`, `কোডটা`, `বলুন`).
+   - `Scam: Deceptive Warning + Code`: **Red** (`rule_plus_neural_red`, `61.3%` score, `1.60 ms`), bypassing the deceptive opening warning `"অপরিচিত কাউকে কোড দিবেন না"` to catch `"৪ ডিজিটের কোডটা ... জানান"`.
+   - `Benign: Official Safety SMS`: **Green** (`benign_green`, `25.0%` score, `2.20 ms`, `0 Triggered`).
+   - `Benign: Family Dinner Split`: **Green** (`benign_green`, `15.1%` score, `1.00 ms`, `0 Triggered`).
+2. **Tab 2 (`2. Scam Call Replay & ASR Traces`):**
+   - Loaded all `4` demo WAV clips (`demo_01_scam_otp` .. `demo_04_benign_merchant`).
+   - Clicking `Simulate Full Chunk Stream` on `demo_01_scam_otp` escalated live across VAD windows: Chunk 1 (`0.00s–3.40s`, `Green 25%`) $\rightarrow$ Chunk 2 (`3.40s–7.56s`, `Green 12%`) $\rightarrow$ Chunk 3 (`7.56s–9.63s`, `Red 61%`), `TTFA: 9.63s`.
+   - Inspected Clean vs. Speakerphone-Degraded ASR Trace cards (`corp_0198`, `corp_0327`, `corp_0615`, `corp_0666`, `corp_0192`, `seed_018`) and toggled `#asr-trace-model-select` between `bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium` and `shamim1122/whisper-small-bangla-onnx`.
+3. **Tab 3 (`3. Live Mic (Speakerphone)`):**
+   - Verified `Web Speech API Available (bn-BD)` badge and `Strict Transient Privacy` notice rendered cleanly.
+   - `Simulate Scam Caller Chunk` $\rightarrow$ **Red** (`84.3%`, `1.20 ms`, `otp_pin_request, non_official_helpline`); `Clear Transcript` + `Simulate Benign Family Call` $\rightarrow$ **Green** (`13.6%`, `0.80 ms`, `0 Triggered`).
+4. **Tab 4 (`4. Benchmark Dashboard`):**
+   - Verified `5/5 Result JSONs Loaded`, zero `"Pending"` cells, all 4 sections (Held-Out Unseen Family Split + Bar Chart, OOD `Xrenes/BanglaPhish-2026`, INT8 ONNX Compression & Parity, and Full-Pipeline Noisy Speech Evaluation + Ablation Note) rendered cleanly, and verified `#bench-view-select` (`combined` $\leftrightarrow$ `bangla_only`) dynamically updated table rows and chart bars.
+
+
+---
+
+## Entry 13 — 2026-12-05: Commit & Push Week 4 Static Web Demo, Unified Results & Portfolio `README.md`
+
+### Commands Executed
+```bash
+git status --short
+git add .
+git commit -m "Build Week 4 static web demo, unified ONNX/ASR benchmarks, parity tests, and README"
+git push origin main
+```

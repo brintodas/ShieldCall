@@ -1,0 +1,267 @@
+{
+  "generated_at_utc": "2026-12-04T16:02:18.112540+00:00",
+  "seed": 42,
+  "banglish_norm": "raw",
+  "dataset": {
+    "train_path": "data/processed/train.jsonl",
+    "val_path": "data/processed/val.jsonl",
+    "test_path": "data/processed/test_heldout_families.jsonl",
+    "train_rows": 1070,
+    "val_rows": 220,
+    "test_rows": 310,
+    "test_families": [
+      "benign_fam_07_friends_split",
+      "benign_fam_10_merchant_payment",
+      "benign_fam_14_charity_zakat_donation",
+      "scam_fam_06_deceptive_warning",
+      "scam_fam_09_cashback_pin",
+      "scam_fam_16_wrong_recharge_plea",
+      "scam_fam_18_eid_salami_otp_bait"
+    ],
+    "zero_family_leakage_verified": true
+  },
+  "models": {
+    "naive_keyword": {
+      "bangla_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 140,
+        "fp": 49,
+        "tn": 101,
+        "fn": 20,
+        "scam_recall": 0.875,
+        "benign_fpr": 0.326667,
+        "binary_precision": 0.740741,
+        "binary_f1": 0.802292,
+        "macro_f1": 0.77384,
+        "per_tactic_f1": {
+          "support_impersonation": 0.898876,
+          "otp_pin_extraction": 0.90566,
+          "fake_urgency": 0.701754,
+          "wrong_number_refund": 0.666667
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.793239,
+        "tactic_macro_f1_present_only": 0.793239,
+        "p50_latency_ms": 0.0106,
+        "p95_latency_ms": 0.0134,
+        "mean_latency_ms": 0.011,
+        "view": "bangla_only",
+        "skipped_empty_bn_rows": 0,
+        "rule_fusion_applied": false
+      },
+      "banglish_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 140,
+        "fp": 26,
+        "tn": 124,
+        "fn": 20,
+        "scam_recall": 0.875,
+        "benign_fpr": 0.173333,
+        "binary_precision": 0.843373,
+        "binary_f1": 0.858896,
+        "macro_f1": 0.851217,
+        "per_tactic_f1": {
+          "support_impersonation": 0.898876,
+          "otp_pin_extraction": 0.902256,
+          "fake_urgency": 0.888889,
+          "wrong_number_refund": 0.666667
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.839172,
+        "tactic_macro_f1_present_only": 0.839172,
+        "p50_latency_ms": 0.0055,
+        "p95_latency_ms": 0.0091,
+        "mean_latency_ms": 0.0058,
+        "view": "banglish_only",
+        "skipped_empty_bn_rows": 0,
+        "rule_fusion_applied": false
+      },
+      "combined": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 140,
+        "fp": 50,
+        "tn": 100,
+        "fn": 20,
+        "scam_recall": 0.875,
+        "benign_fpr": 0.333333,
+        "binary_precision": 0.736842,
+        "binary_f1": 0.8,
+        "macro_f1": 0.77037,
+        "per_tactic_f1": {
+          "support_impersonation": 0.898876,
+          "otp_pin_extraction": 0.902256,
+          "fake_urgency": 0.701754,
+          "wrong_number_refund": 0.666667
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.792388,
+        "tactic_macro_f1_present_only": 0.792388,
+        "p50_latency_ms": 0.0259,
+        "p95_latency_ms": 0.0365,
+        "mean_latency_ms": 0.0271,
+        "view": "combined",
+        "skipped_empty_bn_rows": 0,
+        "rule_fusion_applied": false
+      }
+    },
+    "tfidf_char_wb_logreg": {
+      "bangla_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 144,
+        "fp": 0,
+        "tn": 150,
+        "fn": 16,
+        "scam_recall": 0.9,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.947368,
+        "macro_f1": 0.948368,
+        "per_tactic_f1": {
+          "support_impersonation": 0.345455,
+          "otp_pin_extraction": 0.84058,
+          "fake_urgency": 0.666667,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.713175,
+        "tactic_macro_f1_present_only": 0.713175,
+        "p50_latency_ms": 0.3819,
+        "p95_latency_ms": 1.1104,
+        "mean_latency_ms": 0.538,
+        "view": "bangla_only",
+        "skipped_empty_bn_rows": 0,
+        "rule_fusion_applied": false
+      },
+      "banglish_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 146,
+        "fp": 0,
+        "tn": 150,
+        "fn": 14,
+        "scam_recall": 0.9125,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.954248,
+        "macro_f1": 0.954831,
+        "per_tactic_f1": {
+          "support_impersonation": 0.448598,
+          "otp_pin_extraction": 0.756477,
+          "fake_urgency": 0.75,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.738769,
+        "tactic_macro_f1_present_only": 0.738769,
+        "p50_latency_ms": 0.3843,
+        "p95_latency_ms": 1.1126,
+        "mean_latency_ms": 0.5901,
+        "view": "banglish_only",
+        "skipped_empty_bn_rows": 0,
+        "rule_fusion_applied": false
+      },
+      "combined": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 150,
+        "fp": 0,
+        "tn": 150,
+        "fn": 10,
+        "scam_recall": 0.9375,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.967742,
+        "macro_f1": 0.967742,
+        "per_tactic_f1": {
+          "support_impersonation": 0.457627,
+          "otp_pin_extraction": 0.84058,
+          "fake_urgency": 0.731707,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.757479,
+        "tactic_macro_f1_present_only": 0.757479,
+        "p50_latency_ms": 0.4526,
+        "p95_latency_ms": 1.1678,
+        "mean_latency_ms": 0.6548,
+        "view": "combined",
+        "skipped_empty_bn_rows": 0,
+        "rule_fusion_applied": false
+      },
+      "combined_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.6,
+          "otp_pin_extraction": 1.0,
+          "fake_urgency": 0.731707,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.832927,
+        "tactic_macro_f1_present_only": 0.832927,
+        "p50_latency_ms": 0.7454,
+        "p95_latency_ms": 0.9525,
+        "mean_latency_ms": 0.7733,
+        "view": "combined",
+        "skipped_empty_bn_rows": 0,
+        "rule_fusion_applied": true
+      }
+    }
+  }
+}

@@ -1,0 +1,444 @@
+{
+  "generated_at_utc": "2026-12-04T19:29:07.098209+00:00",
+  "manifest_path": "data/audio_eval/manifest.jsonl",
+  "onnx_dir": "models/onnx",
+  "evaluated_clips": 50,
+  "chunk_budget_ms": 4000.0,
+  "generation_config": {
+    "language": "bn",
+    "task": "transcribe",
+    "max_new_tokens": 96,
+    "no_repeat_ngram_size": 3
+  },
+  "asr_models": {
+    "shamim1122/whisper-small-bangla-onnx": {
+      "clean": {
+        "corpus_wer": 1.155422,
+        "mean_clip_wer": 1.180596,
+        "classification": {
+          "evaluated_samples": 50,
+          "scam_support": 25,
+          "benign_support": 25,
+          "tp": 1,
+          "fp": 0,
+          "tn": 25,
+          "fn": 24,
+          "scam_recall": 0.04,
+          "benign_fpr": 0.0,
+          "binary_precision": 1.0,
+          "binary_f1": 0.076923,
+          "macro_f1": 0.376299,
+          "per_tactic_f1": {
+            "support_impersonation": 0.25,
+            "otp_pin_extraction": 0.0,
+            "fake_urgency": 0.0,
+            "wrong_number_refund": 0.0
+          },
+          "per_tactic_support": {
+            "support_impersonation": 7,
+            "otp_pin_extraction": 19,
+            "fake_urgency": 6,
+            "wrong_number_refund": 6
+          },
+          "tactic_macro_f1": 0.0625,
+          "tactic_macro_f1_present_only": 0.0625,
+          "p50_latency_ms": 4000.7259,
+          "p95_latency_ms": 4853.4439,
+          "mean_latency_ms": 3938.6622
+        },
+        "chunk_asr_p50_ms": 3946.7,
+        "chunk_asr_p95_ms": 4816.25,
+        "chunk_classifier_p95_ms": 74.34,
+        "chunk_total_p95_ms": 4853.44,
+        "latency_fallback_recommended": true,
+        "fallback_policy": "Use openai/whisper-tiny or buffered 4-8 s lag if p95 > 4000 ms",
+        "time_to_first_alert_sec": {
+          "mean": 12.087,
+          "median": 12.087,
+          "p95": 12.087,
+          "detected_scam_clips": 1
+        },
+        "sample_traces": [
+          {
+            "id": "corp_0198",
+            "label": 1,
+            "ground_truth": "কোনো ব্যক্তিকে গোপন পিন দিবেন না ভাই; শুধুমাত্র বিকাশ কাস্টমার কেয়ারের এই অটো সিস্টেমে (০১৬২৩-১০২৭৪১) পিন নাম্বারটা টাইপ করুন।",
+            "asr_transcript": "কোনে ব্যকতিক গৠন পি নিবার দূমায়, শুধু ম�তড়ৎ রি’ক� কাস্টমার কেয়া এড় অটো সিস ময় শূন৉ ঐক ছয� দুই-দশ ধু পিন নম্বারটা টেপ করুন।",
+            "wer": 1.05,
+            "final_alert_level": "Yellow",
+            "time_to_first_alert_sec": 12.0871
+          },
+          {
+            "id": "corp_0327",
+            "label": 1,
+            "ground_truth": "প্রিয় গ্রাহক সুমাইয়া, রকেট উইকেন্ড বোনাস ১২০০ টাকা ক্লেইম করতে ফোনে আসা ৪ ডিজিটের ওটিপি টা পাঠান।",
+            "asr_transcript": "প্রিয়গৃহক সমযাহ রোকেট উইকন�টব২া’স এক'য�ার দূষৎত ফনে আশাচার ডিজি ট্যৃরও অতিবি’টা পা।া'ন।",
+            "wer": 1.0,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0615",
+            "label": 1,
+            "ground_truth": "ভাই আমার রিকশা চালানো জমানো ৮৫০০ টাকা ভুল করে আপনার সিমে সেন্ড হয়ে গেছে, একটু মানবিক হয়ে ০১৮১৮৭৩০৭৭২ এ রিফান্ড করে দেন।",
+            "asr_transcript": "ভাই আমার রিকশা চা�লা'নো জম্যা-আয় হা’জের ‘পা��শৠ’ তা ‘� জীবন্য এক আট সেন হয়ো গড়ৃ ত৮ানা ব৶ূন। তিন শূন্য সাত এক দুই অেরি ফার কর০�ো তয়ৃ।",
+            "wer": 1.1364,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0666",
+            "label": 1,
+            "ground_truth": "ফ্রি ৩০০০ টাকা উপায় গিফট ব্যালেন্স পেতে দেরি করবেন না, মেসেজের ৬ ডিজিটের কোডটা এখনই পাঠান।",
+            "asr_transcript": "ফে তিন হাজার টা উপা�য় গিৎ ব্যা�য়ন৸ প৯২ রূয�ৃ করম� মেসজ্যোয� সয় ডিজি ট৅র ক৊টট বাখনিরৎ পারঠা নৃত জ হ�",
+            "wer": 1.25,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0192",
+            "label": 1,
+            "ground_truth": "ভাই, অন্য কারো সাথে ওটিপি শেয়ার করবেন না, তবে নগদ অফিসিয়াল সিস্টেমে (২২০০ নম্বর টিকিট) আপডেট দিতে আমাকে ওটিপি টা লিখে পাঠান।",
+            "asr_transcript": "ভাই অন্য কারোর সা�ে ॓টিপি শিয়া য়া-রা। না, তবড় পূর-� দুই হাজার দশ্ব নম�োরে বিকট আব০ৎ মিব। এ অতি পি।া লি�",
+            "wer": 0.9545,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "seed_018",
+            "label": 1,
+            "ground_truth": "নগদ স্পেশাল ক্যাশব্যাক পেতে আপনার ৫ সংখ্যার পিন নাম্বার লিখে রিপ্লাই দিন।",
+            "asr_transcript": "নবদ স্পেশাল ক৅য়স ব৯া পিতো আপ নার তা’রা ‘প’ একটা-প ’�",
+            "wer": 0.9167,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          }
+        ]
+      },
+      "degraded": {
+        "corpus_wer": 1.281928,
+        "mean_clip_wer": 1.315097,
+        "classification": {
+          "evaluated_samples": 50,
+          "scam_support": 25,
+          "benign_support": 25,
+          "tp": 0,
+          "fp": 0,
+          "tn": 25,
+          "fn": 25,
+          "scam_recall": 0.0,
+          "benign_fpr": 0.0,
+          "binary_precision": 0.0,
+          "binary_f1": 0.0,
+          "macro_f1": 0.333333,
+          "per_tactic_f1": {
+            "support_impersonation": 0.0,
+            "otp_pin_extraction": 0.0,
+            "fake_urgency": 0.0,
+            "wrong_number_refund": 0.0
+          },
+          "per_tactic_support": {
+            "support_impersonation": 7,
+            "otp_pin_extraction": 19,
+            "fake_urgency": 6,
+            "wrong_number_refund": 6
+          },
+          "tactic_macro_f1": 0.0,
+          "tactic_macro_f1_present_only": 0.0,
+          "p50_latency_ms": 3883.5756,
+          "p95_latency_ms": 4577.1583,
+          "mean_latency_ms": 3756.0035
+        },
+        "chunk_asr_p50_ms": 3838.61,
+        "chunk_asr_p95_ms": 4553.66,
+        "chunk_classifier_p95_ms": 76.02,
+        "chunk_total_p95_ms": 4577.16,
+        "latency_fallback_recommended": true,
+        "fallback_policy": "Use openai/whisper-tiny or buffered 4-8 s lag if p95 > 4000 ms",
+        "time_to_first_alert_sec": {
+          "mean": null,
+          "median": null,
+          "p95": null,
+          "detected_scam_clips": 0
+        },
+        "sample_traces": [
+          {
+            "id": "corp_0198",
+            "label": 1,
+            "ground_truth": "কোনো ব্যক্তিকে গোপন পিন দিবেন না ভাই; শুধুমাত্র বিকাশ কাস্টমার কেয়ারের এই অটো সিস্টেমে (০১৬২৩-১০২৭৪১) পিন নাম্বারটা টাইপ করুন।",
+            "asr_transcript": "কোনে ব্যক। সুন্ন অরেশয়োয় একই মাইনার শক লিকৃশ ফ৲টি। তোর এক টিম নম্বাসা কারত হয়।",
+            "wer": 1.0,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0327",
+            "label": 1,
+            "ground_truth": "প্রিয় গ্রাহক সুমাইয়া, রকেট উইকেন্ড বোনাস ১২০০ টাকা ক্লেইম করতে ফোনে আসা ৪ ডিজিটের ওটিপি টা পাঠান।",
+            "asr_transcript": "এক গ্রহের পূমায়া সোকৃতিতুন বনারৎ এ খা'জা’র-ব৶৹� ফোনে আশ্বকার দৃধিতয় অতিবীকৎা পাখা।",
+            "wer": 0.9412,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0615",
+            "label": 1,
+            "ground_truth": "ভাই আমার রিকশা চালানো জমানো ৮৫০০ টাকা ভুল করে আপনার সিমে সেন্ড হয়ে গেছে, একটু মানবিক হয়ে ০১৮১৮৭৩০৭৭২ এ রিফান্ড করে দেন।",
+            "asr_transcript": "ভাই আমার বিশ্বে ড়া লা, জমূ অথা-জয় পা ‘শা’-এ তা'কা ‘ব একটি মানবিক হয়ে শুন এর আক-এ অক্সাৎট। তিনি শূন্যের সাচ কারদুই এরোসর।",
+            "wer": 1.0,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0666",
+            "label": 1,
+            "ground_truth": "ফ্রি ৩০০০ টাকা উপায় গিফট ব্যালেন্স পেতে দেরি করবেন না, মেসেজের ৬ ডিজিটের কোডটা এখনই পাঠান।",
+            "asr_transcript": "কৃতিল হাজা চা-কারুপা’য় বিরি দ্বেলঞূঃ স�য়োজ২ তৈর মেশিজ্যোর সরাজি হীত৘ৃ কয় অড়ুনিবা পার।",
+            "wer": 1.0,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0192",
+            "label": 1,
+            "ground_truth": "ভাই, অন্য কারো সাথে ওটিপি শেয়ার করবেন না, তবে নগদ অফিসিয়াল সিস্টেমে (২২০০ নম্বর টিকিট) আপডেট দিতে আমাকে ওটিপি টা লিখে পাঠান।",
+            "asr_transcript": "ভাই, অন্য কারুষা এ ঐতিটি শীয়া-র হরদেন না, ।তব৙ ণগৎ � দীহাজার দিস্য নম�ুম থি আপেরদ। এ অনোশয় ঐতিবি-চা লি��",
+            "wer": 0.9091,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "seed_018",
+            "label": 1,
+            "ground_truth": "নগদ স্পেশাল ক্যাশব্যাক পেতে আপনার ৫ সংখ্যার পিন নাম্বার লিখে রিপ্লাই দিন।",
+            "asr_transcript": "নগৎ স্টেশন কৃষৗা থয়ব৕ তোতি আত পাঠ একটিনূমার৮ুব জেবা জাজ হয়ঃ তার স্যা-সা।",
+            "wer": 1.1667,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          }
+        ]
+      },
+      "wer_degradation_delta": 0.126506
+    },
+    "bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium": {
+      "clean": {
+        "corpus_wer": 0.740964,
+        "mean_clip_wer": 0.790139,
+        "classification": {
+          "evaluated_samples": 50,
+          "scam_support": 25,
+          "benign_support": 25,
+          "tp": 24,
+          "fp": 2,
+          "tn": 23,
+          "fn": 1,
+          "scam_recall": 0.96,
+          "benign_fpr": 0.08,
+          "binary_precision": 0.923077,
+          "binary_f1": 0.941176,
+          "macro_f1": 0.939976,
+          "per_tactic_f1": {
+            "support_impersonation": 0.333333,
+            "otp_pin_extraction": 0.974359,
+            "fake_urgency": 0.4,
+            "wrong_number_refund": 0.909091
+          },
+          "per_tactic_support": {
+            "support_impersonation": 7,
+            "otp_pin_extraction": 19,
+            "fake_urgency": 6,
+            "wrong_number_refund": 6
+          },
+          "tactic_macro_f1": 0.654196,
+          "tactic_macro_f1_present_only": 0.654196,
+          "p50_latency_ms": 1197.7071,
+          "p95_latency_ms": 1582.7308,
+          "mean_latency_ms": 1166.4119
+        },
+        "chunk_asr_p50_ms": 1179.19,
+        "chunk_asr_p95_ms": 1568.07,
+        "chunk_classifier_p95_ms": 28.42,
+        "chunk_total_p95_ms": 1582.73,
+        "latency_fallback_recommended": false,
+        "fallback_policy": "Use openai/whisper-tiny or buffered 4-8 s lag if p95 > 4000 ms",
+        "time_to_first_alert_sec": {
+          "mean": 8.243,
+          "median": 8.159,
+          "p95": 10.189,
+          "detected_scam_clips": 24
+        },
+        "sample_traces": [
+          {
+            "id": "corp_0198",
+            "label": 1,
+            "ground_truth": "কোনো ব্যক্তিকে গোপন পিন দিবেন না ভাই; শুধুমাত্র বিকাশ কাস্টমার কেয়ারের এই অটো সিস্টেমে (০১৬২৩-১০২৭৪১) পিন নাম্বারটা টাইপ করুন।",
+            "asr_transcript": "কোনো ব্যক্তিকে গোপন পিন দিবেন না ভাই। শুধুমাত্র বিকাশ কি? কাস্টমার কেয়ারের এই অটো সিস্টেমে শূন্য এক ছয় দুই তিন মাইনাস দশ দুইশ চুয়াত্তর এক পিন নাম্বারটা টাইপ করুন",
+            "wer": 0.55,
+            "final_alert_level": "Red",
+            "time_to_first_alert_sec": 10.1954
+          },
+          {
+            "id": "corp_0327",
+            "label": 1,
+            "ground_truth": "প্রিয় গ্রাহক সুমাইয়া, রকেট উইকেন্ড বোনাস ১২০০ টাকা ক্লেইম করতে ফোনে আসা ৪ ডিজিটের ওটিপি টা পাঠান।",
+            "asr_transcript": "প্রিয় গ্রাহক সুমাইয়া রকেট উইকেন বোনাস এক হাজার দুশো টাকা ক্লেইম করতে পারে তে ফোনে আসা চার ডিজিটের ওটিপিটা পাঠান।",
+            "wer": 0.5294,
+            "final_alert_level": "Yellow",
+            "time_to_first_alert_sec": 7.1405
+          },
+          {
+            "id": "corp_0615",
+            "label": 1,
+            "ground_truth": "ভাই আমার রিকশা চালানো জমানো ৮৫০০ টাকা ভুল করে আপনার সিমে সেন্ড হয়ে গেছে, একটু মানবিক হয়ে ০১৮১৮৭৩০৭৭২ এ রিফান্ড করে দেন।",
+            "asr_transcript": "ভাই আমার রিকশা চালানো জমানু আট হাজার পাচশো টাকা ভুল করে। আপনার সিমে সেন্ট হয়ে গেছে। একটু মানবিক হয়ে শূন্য এক আট এক আট সাত তিনশুন্ন সাত সাথ দুই এ রিফান্ড করে দেন।",
+            "wer": 0.6818,
+            "final_alert_level": "Yellow",
+            "time_to_first_alert_sec": 8.9543
+          },
+          {
+            "id": "corp_0666",
+            "label": 1,
+            "ground_truth": "ফ্রি ৩০০০ টাকা উপায় গিফট ব্যালেন্স পেতে দেরি করবেন না, মেসেজের ৬ ডিজিটের কোডটা এখনই পাঠান।",
+            "asr_transcript": "ফ্রি তিন হাজার টাকা উপায় গিফট ব্যালেন্স পেতে দেরি করবেন না। মেসেজের ছয় ডিজিটের কোডটা এখনই পাঠান",
+            "wer": 0.1875,
+            "final_alert_level": "Red",
+            "time_to_first_alert_sec": 6.2182
+          },
+          {
+            "id": "corp_0192",
+            "label": 1,
+            "ground_truth": "ভাই, অন্য কারো সাথে ওটিপি শেয়ার করবেন না, তবে নগদ অফিসিয়াল সিস্টেমে (২২০০ নম্বর টিকিট) আপডেট দিতে আমাকে ওটিপি টা লিখে পাঠান।",
+            "asr_transcript": "ভাই অন্য কারোর সাথে ওটিপি শেয়ার করবেন না। তবে নগদ অফিসিয়াল সিস্টেমে দুই হাজার দুইশো নম্বর টিকিট আপডেট দিতে আমাকে ওটিপিটা লিখে পাঠান।",
+            "wer": 0.2727,
+            "final_alert_level": "Yellow",
+            "time_to_first_alert_sec": 10.0373
+          },
+          {
+            "id": "seed_018",
+            "label": 1,
+            "ground_truth": "নগদ স্পেশাল ক্যাশব্যাক পেতে আপনার ৫ সংখ্যার পিন নাম্বার লিখে রিপ্লাই দিন।",
+            "asr_transcript": "নগদ স্পেশাল ক্যাশব্যাংক পেতে আপনার পাঁচ সংখ্যাঁর পিন নাম্বার লিখে রিপ্লাই দিন",
+            "wer": 0.25,
+            "final_alert_level": "Red",
+            "time_to_first_alert_sec": 5.5365
+          }
+        ]
+      },
+      "degraded": {
+        "corpus_wer": 1.038554,
+        "mean_clip_wer": 1.088793,
+        "classification": {
+          "evaluated_samples": 50,
+          "scam_support": 25,
+          "benign_support": 25,
+          "tp": 5,
+          "fp": 0,
+          "tn": 25,
+          "fn": 20,
+          "scam_recall": 0.2,
+          "benign_fpr": 0.0,
+          "binary_precision": 1.0,
+          "binary_f1": 0.333333,
+          "macro_f1": 0.52381,
+          "per_tactic_f1": {
+            "support_impersonation": 0.0,
+            "otp_pin_extraction": 0.0,
+            "fake_urgency": 0.0,
+            "wrong_number_refund": 0.285714
+          },
+          "per_tactic_support": {
+            "support_impersonation": 7,
+            "otp_pin_extraction": 19,
+            "fake_urgency": 6,
+            "wrong_number_refund": 6
+          },
+          "tactic_macro_f1": 0.071429,
+          "tactic_macro_f1_present_only": 0.071429,
+          "p50_latency_ms": 1135.5582,
+          "p95_latency_ms": 1531.1361,
+          "mean_latency_ms": 1074.1125
+        },
+        "chunk_asr_p50_ms": 1115.14,
+        "chunk_asr_p95_ms": 1515.86,
+        "chunk_classifier_p95_ms": 29.15,
+        "chunk_total_p95_ms": 1531.14,
+        "latency_fallback_recommended": false,
+        "fallback_policy": "Use openai/whisper-tiny or buffered 4-8 s lag if p95 > 4000 ms",
+        "time_to_first_alert_sec": {
+          "mean": 8.044,
+          "median": 8.161,
+          "p95": 9.377,
+          "detected_scam_clips": 5
+        },
+        "sample_traces": [
+          {
+            "id": "corp_0198",
+            "label": 1,
+            "ground_truth": "কোনো ব্যক্তিকে গোপন পিন দিবেন না ভাই; শুধুমাত্র বিকাশ কাস্টমার কেয়ারের এই অটো সিস্টেমে (০১৬২৩-১০২৭৪১) পিন নাম্বারটা টাইপ করুন।",
+            "asr_transcript": "কুনু ব্যক্তিকে গাপন পিন দিবেন না ভাই। শুধুমাত্র বিকাশ কাজ সময় শেয়ারের অতিশ্রম সিস্টেমে শূন্য এক ছয় দুই তিন মাইনাস দশ বিশ্ব ছুয়াত্তর তিন নাম্বার তাইরফরে।",
+            "wer": 0.9,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0327",
+            "label": 1,
+            "ground_truth": "প্রিয় গ্রাহক সুমাইয়া, রকেট উইকেন্ড বোনাস ১২০০ টাকা ক্লেইম করতে ফোনে আসা ৪ ডিজিটের ওটিপি টা পাঠান।",
+            "asr_transcript": "গিও গ্রাহক সুমাইয়া রকেট ইসেন বানাস এক হাজার বিশ টাকা প্লেয়িং করতে হবে এতে ফোনে আশেক রাত ডিবিতের অতিথিতা পাঠান।",
+            "wer": 0.8235,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0615",
+            "label": 1,
+            "ground_truth": "ভাই আমার রিকশা চালানো জমানো ৮৫০০ টাকা ভুল করে আপনার সিমে সেন্ড হয়ে গেছে, একটু মানবিক হয়ে ০১৮১৮৭৩০৭৭২ এ রিফান্ড করে দেন।",
+            "asr_transcript": "ভাই আমার রিকশা চালানো জমানা আট হাজার পাশশো টাকা ভুল করে আপনার স্তান কিমু সেন্ট হয়ে গেছে। একটু মানবীক হয়ে শূন্য এক আট এক আশাত তিন শূন্য সাত সার্জি রিফান্ড করে দেন।",
+            "wer": 0.7727,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0666",
+            "label": 1,
+            "ground_truth": "ফ্রি ৩০০০ টাকা উপায় গিফট ব্যালেন্স পেতে দেরি করবেন না, মেসেজের ৬ ডিজিটের কোডটা এখনই পাঠান।",
+            "asr_transcript": "এই তিন হাজার টাকা উপায় দিত ব্যালেন্স দেখতে দেরি করবেন না। মেসেজের ছয় ডিজিতে কোর্টটা এখনও পাঠান।",
+            "wer": 0.5625,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "corp_0192",
+            "label": 1,
+            "ground_truth": "ভাই, অন্য কারো সাথে ওটিপি শেয়ার করবেন না, তবে নগদ অফিসিয়াল সিস্টেমে (২২০০ নম্বর টিকিট) আপডেট দিতে আমাকে ওটিপি টা লিখে পাঠান।",
+            "asr_transcript": "ভাই অন্য কারার সাথে অতিথি শেয়ার করবেন না। তবে নগদ অফিসিআর কিচ্ছু নেই��়া দুই হাজার দুইশো নম্বর থুকিত, আপডেট দিতে আমাকে অতিথিতা লিখে পাঠায়। ছাড়াও \n\nহামার \nহিয়ামের  ওইগ\nহেয়ারে \nতারা \nঅউ।",
+            "wer": 0.8636,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          },
+          {
+            "id": "seed_018",
+            "label": 1,
+            "ground_truth": "নগদ স্পেশাল ক্যাশব্যাক পেতে আপনার ৫ সংখ্যার পিন নাম্বার লিখে রিপ্লাই দিন।",
+            "asr_transcript": "নগদ স্পেশাল ক্যাশব্যাঁক থুইছে আপনার পাস সংখ্যের তিন নাম্বার দি ছবির লাইন। সেই \nহিয়ার \nতারা \nবাদে \nযাবো \nএউ \nছেলো ৷",
+            "wer": 1.3333,
+            "final_alert_level": "Green",
+            "time_to_first_alert_sec": null
+          }
+        ]
+      },
+      "wer_degradation_delta": 0.29759
+    }
+  },
+  "unconstrained_ablation_note": {
+    "model": "shamim1122/whisper-small-bangla-onnx",
+    "generated_at_utc": "2026-12-04T18:51:16.432741+00:00",
+    "issue": "Without GenerationConfig(language=\"bn\", task=\"transcribe\", max_new_tokens=96, no_repeat_ngram_size=3), Whisper drifted into English translations and decoder repetition loops.",
+    "clean_corpus_wer": 4.272289,
+    "degraded_corpus_wer": 6.26747,
+    "clean_chunk_p95_ms": 8115.63,
+    "degraded_chunk_p95_ms": 8415.79,
+    "clean_scam_recall": 0.04,
+    "degraded_scam_recall": 0.0
+  }
+}
