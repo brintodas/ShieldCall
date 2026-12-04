@@ -309,3 +309,19 @@ process.stdout.write(JSON.stringify({
     assert res["encTrunc"]["inputIds"] == [2, 10, 11, 12, 3]
 
 
+
+
+def test_live_site_is_self_contained_and_ids_match() -> None:
+    import re
+
+    for rel in ("index.html", "styles.css", "app.js", "rules.js", "fusion.js", "assets/char_wb_logreg.json"):
+        assert (Path("live") / rel).exists(), f"Missing live/{rel}"
+    # Shared logic must not drift from the main app.
+    for rel in ("rules.js", "fusion.js", "assets/char_wb_logreg.json"):
+        assert (Path("live") / rel).read_bytes() == (Path("web") / rel).read_bytes()
+
+    html = Path("live/index.html").read_text(encoding="utf-8")
+    app_js = Path("live/app.js").read_text(encoding="utf-8")
+    html_ids = set(re.findall(r'id="([A-Za-z0-9_-]+)"', html))
+    for dom_id in set(re.findall(r'\$\("([A-Za-z0-9_-]+)"\)', app_js)):
+        assert dom_id in html_ids, f"live/app.js references missing id '{dom_id}'"

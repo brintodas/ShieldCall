@@ -822,3 +822,52 @@ git add .
 git commit -m "Add live browser HF BanglaBERT INT8 ONNX inference, IndexedDB caching, UI polish, and single-script mic calibration"
 git push origin main
 ```
+
+
+---
+
+## Entry 17 — 2026-12-05: Standalone Live-Mic-Only Site (`live/`)
+
+### 1. Request
+A second, separate website containing only the Live Mic experience, visually more polished than the dashboard and not looking AI-generated: remove redundant information, keep only what matters, add tasteful transitions.
+
+### 2. Files Created / Modified
+| Path | Purpose |
+| :--- | :--- |
+| `live/index.html` | Single-screen page: wordmark, large verdict headline, thin meter, round mic button, "Heard so far" transcript, plain-language reasons, example links, one-line helplines/licence footer. |
+| `live/styles.css` | Editorial look: warm paper background, serif display type, hairline rules, one accent colour per state (`idle`/`safe`/`warn`/`danger`) driven by `body[data-state]`, smooth 700 ms background tint, mic ring pulse, staggered reason entrances, `prefers-reduced-motion` support. |
+| `live/app.js` | Web Speech (`bn-BD`, continuous, auto-restart after silence), rolling scoring through `rules.js` + `fusion.js` + `CharWbLinearScorer`, plain-English reasons per tactic, example playback that types a call word by word for browsers without a mic. |
+| `live/rules.js`, `live/fusion.js`, `live/assets/char_wb_logreg.json` | Copies of the main app's files, so detection is identical. Written by `sync_live_site()`. |
+| `src/build_web_assets.py` | Added `sync_live_site()`; `build_web_assets()` now also refreshes `live/`. JS comes from repo `web/`, the freshly trained scorer from the target web dir (keeps the tmp-dir test valid). |
+| `.github/workflows/deploy-pages.yml` | Assembles `_site/` with the dashboard at `/` and the live site at `/live/`. |
+| `tests/test_week4_web.py` | Added `test_live_site_is_self_contained_and_ids_match` (files exist, shared files byte-identical to `web/`, every `$("id")` in `live/app.js` exists in `live/index.html`). |
+
+### 3. Design decisions (plain English)
+- **Dropped:** tabs, benchmark tables, engine toggle, ONNX loader, tactic probability bars, rule names, latency badges, licence badges. The live page answers one question: "is this call a scam?"
+- **Why no ONNX here:** a 177.7 MB download is wrong for a "just press the button" page; the trained scorer plus rules is already instant and offline.
+- **Reasons as sentences, not labels:** `support_impersonation` becomes "The caller claims to be from bKash, Nagad or customer care.", etc., plus a specific line for personal-number helpline impersonation.
+- **Underlines instead of highlighter marks** for trigger phrases; the whole page tint carries the alert level.
+- **Auto-restart of speech recognition:** Chrome ends continuous recognition after a pause, so `onend` restarts while the user is still listening.
+
+### 4. Verification
+```bash
+python3 -m src.build_web_assets && node --check live/app.js && python3 -m pytest -q
+# 108 passed in 9.52s
+```
+- First run failed `test_build_web_assets_in_tmp_dir`: `sync_live_site` looked for `rules.js` inside the temp web dir, where it does not exist (hand-written JS lives only in repo `web/`). Fixed by adding a `js_source_dir` argument.
+- Live Chrome QA at `http://localhost:8766`: 0 console messages, 6/6 requests 200. Scam example -> "Likely a scam", red tint, ~98% meter, reasons (support impersonation, OTP request, pressure) and hang-up advice. Normal example -> "Sounds normal", green tint, reasons hidden. Mic button enters listening state and stops cleanly. Mobile (390 px) layout had no overflow.
+- Cosmetic fix after QA: underline under Bangla "বলুন" looked segmented because of browser ink-skipping; added `text-decoration-skip-ink: none`.
+- Unconfirmed: the QA agent saw the "Listening" headline in a mobile screenshot without clicking the mic; not reproduced, likely a state left over from the agent's own interactions.
+
+
+---
+
+## Entry 18 — 2026-12-05: Commit & Push Standalone Live-Mic Site
+
+### Commands Executed
+```bash
+git status --short
+git add .
+git commit -m "Add standalone live-mic-only site (live/) with shared rules, fusion and scorer"
+git push origin main
+```

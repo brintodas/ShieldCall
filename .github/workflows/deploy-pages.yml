@@ -29,13 +29,20 @@ jobs:
       - name: Install minimal asset build dependencies
         run: pip install --no-cache-dir numpy pydantic scikit-learn scipy
 
-      - name: Sync real results JSONs, demo audio & local char_wb model into web/
+      - name: Sync real results JSONs, demo audio & local char_wb model into web/ and live/
         run: python3 -m src.build_web_assets
+
+      - name: Assemble site (main app at /, live mic site at /live/)
+        run: |
+          mkdir -p _site
+          cp -R web/. _site/
+          mkdir -p _site/live
+          cp -R live/. _site/live/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: _site
 
   deploy:
     environment:

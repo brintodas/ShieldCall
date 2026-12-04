@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f3f0e8" />
+  <title>ShieldCall — Is this call a scam?</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c1b19'/%3E%3Cpath d='M16 6l8 3v7c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V9z' fill='none' stroke='%23f3f0e8' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-state="idle">
+  <div class="page">
+    <header class="top">
+      <a class="wordmark" href="./" aria-label="ShieldCall home">ShieldCall<span>BD</span></a>
+      <p class="top-note">Runs in your browser. Nothing is recorded or uploaded.</p>
+    </header>
+
+    <main>
+      <section class="verdict" aria-live="polite" aria-atomic="true">
+        <p class="eyebrow" id="eyebrow">Ready when you are</p>
+        <h1 id="verdict-word">Listening for scams</h1>
+        <p class="verdict-sub" id="verdict-sub">Put the call on speaker, press the button and speak or play the call in Bangla.</p>
+      </section>
+
+      <div class="meter" role="meter" aria-label="Scam likelihood" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter">
+        <div class="meter-fill" id="meter-fill"></div>
+        <span class="meter-tick" style="left:50%"></span>
+        <span class="meter-tick" style="left:80%"></span>
+      </div>
+
+      <div class="controls">
+        <button class="mic" id="mic-btn" type="button" aria-pressed="false" aria-label="Start listening">
+          <span class="mic-ring"></span>
+          <svg class="icon icon-mic" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="12" rx="3"></rect>
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path>
+          </svg>
+          <svg class="icon icon-stop" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="7" y="7" width="10" height="10" rx="2"></rect>
+          </svg>
+        </button>
+        <p class="mic-label" id="mic-label">Tap to listen</p>
+      </div>
+
+      <section class="transcript-wrap" aria-label="What was heard">
+        <div class="transcript-head">
+          <h2>Heard so far</h2>
+          <button class="link" id="clear-btn" type="button" hidden>Clear</button>
+        </div>
+        <p class="transcript empty" id="transcript">Words will appear here as they are spoken.</p>
+      </section>
+
+      <section class="reasons" id="reasons-wrap" hidden>
+        <h2>Why this was flagged</h2>
+        <ul id="reasons"></ul>
+        <p class="advice" id="advice"></p>
+      </section>
+
+      <p class="unsupported" id="unsupported" hidden>
+        Live listening needs Chrome or Edge. You can still see how it works with the examples below.
+      </p>
+
+      <p class="samples">
+        No microphone handy? Try
+        <button class="link" id="sample-scam" type="button">a scam call</button>
+        or
+        <button class="link" id="sample-safe" type="button">a normal call</button>.
+      </p>
+    </main>
+
+    <footer class="foot">
+      <p>Official helplines: bKash 16247 · Nagad 16167 · Rocket 16216 · Upay 16268. A real agent will never ask for your OTP or PIN.</p>
+      <p>Research prototype. Text models are for non-commercial use (CC BY-NC-SA 4.0).</p>
+    </footer>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

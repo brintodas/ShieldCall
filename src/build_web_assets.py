@@ -273,6 +273,28 @@ def export_char_wb_logreg_json(
     return payload
 
 
+def sync_live_site(
+    web_dir: str | Path = "web",
+    live_dir: str | Path | None = None,
+    js_source_dir: str | Path = "web",
+) -> list[str]:
+    """Copy shared rules/fusion JS (hand-written, from `js_source_dir`) and the freshly built
+    scorer (from `web_dir`) into the standalone `live/` site so both sites never drift."""
+    web_root = Path(web_dir)
+    js_root = Path(js_source_dir)
+    live_root = Path(live_dir) if live_dir is not None else web_root.parent / "live"
+    (live_root / "assets").mkdir(parents=True, exist_ok=True)
+    copied: list[str] = []
+    for rel, src_root in (
+        ("rules.js", js_root),
+        ("fusion.js", js_root),
+        ("assets/char_wb_logreg.json", web_root),
+    ):
+        shutil.copy2(src_root / rel, live_root / rel)
+        copied.append(rel)
+    return copied
+
+
 def build_web_assets(
     *,
     results_dir: str | Path = "results",
@@ -303,6 +325,7 @@ def build_web_assets(
         "demo_clips": len(demo_clips),
         "vocab_size": model_payload["vocab_size"],
         "train_rows": model_payload["train_rows"],
+        "live_files": sync_live_site(web_root),
     }
 
 
