@@ -9,7 +9,7 @@ from typing import Sequence
 
 from sklearn.model_selection import GroupShuffleSplit
 
-from src.schema import SampleRecord, load_and_validate_jsonl
+from src.schema import ALLOWED_TACTICS, SampleRecord, load_and_validate_jsonl
 
 
 def assert_zero_family_leakage(
@@ -47,6 +47,46 @@ def assert_zero_family_leakage(
         raise AssertionError("Duplicate sample id detected across splits.")
 
 
+def count_tactic_positives(records: Sequence[SampleRecord]) -> dict[str, int]:
+    """Count positive instances for each tactic in ALLOWED_TACTICS."""
+    return {
+        tactic: sum(1 for r in records if tactic in r.tactics)
+        for tactic in ALLOWED_TACTICS
+    }
+
+
+def assert_heldout_test_coverage(
+    test: Sequence[SampleRecord],
+    *,
+    min_scam_families: int = 4,
+    min_benign_families: int = 3,
+    min_tactic_positives: int = 25,
+) -> dict[str, int]:
+    """Assert held-out test split has enough scam/benign families and >= 25 positives per tactic."""
+    scam_families = {r.family_id for r in test if r.label == 1}
+    benign_families = {r.family_id for r in test if r.label == 0}
+
+    if len(scam_families) < min_scam_families:
+        raise AssertionError(
+            f"Held-out test split must contain at least {min_scam_families} scam families, "
+            f"got {len(scam_families)} ({sorted(scam_families)})."
+        )
+    if len(benign_families) < min_benign_families:
+        raise AssertionError(
+            f"Held-out test split must contain at least {min_benign_families} benign families, "
+            f"got {len(benign_families)} ({sorted(benign_families)})."
+        )
+
+    tactic_counts = count_tactic_positives(test)
+    deficient = {t: c for t, c in tactic_counts.items() if c < min_tactic_positives}
+    if deficient:
+        raise AssertionError(
+            f"Held-out test split has tactics below {min_tactic_positives} positives: "
+            f"{deficient} (all counts: {tactic_counts})."
+        )
+    return tactic_counts
+
+
 def _group_split_indices(
     subset: Sequence[SampleRecord],
     train_ratio: float,
@@ -70,13 +110,16 @@ def _group_split_indices(
     holdout_records = [subset[i] for i in holdout_idx]
     holdout_groups = [r.family_id for r in holdout_records]
 
-    if len(set(holdout_groups)) < 2:
+    n_holdout_groups = len(set(holdout_groups))
+    if n_holdout_groups < 2:
         raise ValueError(
             "Holdout split must contain at least 2 distinct family_id groups to separate val and test."
         )
 
-    relative_test_ratio = test_ratio / holdout_ratio
-    gss_inner = GroupShuffleSplit(n_splits=1, test_size=relative_test_ratio, random_state=seed + 1)
+    # When only 2 families are in holdout, allocate 1 to val and 1 to test so asymmetric ratios
+    # (e.g. 0.13 / 0.17) never collapse val to 0 via math.ceil in GroupShuffleSplit.
+    inner_test_size: int | float = 1 if n_holdout_groups == 2 else (test_ratio / holdout_ratio)
+    gss_inner = GroupShuffleSplit(n_splits=1, test_size=inner_test_size, random_state=seed + 1)
     val_idx, test_idx = next(gss_inner.split(holdout_records, groups=holdout_groups))
 
     val_records = [holdout_records[i] for i in val_idx]
@@ -84,12 +127,43 @@ def _group_split_indices(
     return train_records, val_records, test_records
 
 
+def _run_single_split(
+    records: Sequence[SampleRecord],
+    train_ratio: float,
+    val_ratio: float,
+    test_ratio: float,
+    seed: int,
+) -> tuple[list[SampleRecord], list[SampleRecord], list[SampleRecord]]:
+    scam_records = [r for r in records if r.label == 1]
+    benign_records = [r for r in records if r.label == 0]
+    scam_families = {r.family_id for r in scam_records}
+    benign_families = {r.family_id for r in benign_records}
+
+    if len(scam_families) >= 3 and len(benign_families) >= 3:
+        # Stratified by class at the family_id level so every split sees both scam and benign families.
+        s_tr, s_va, s_te = _group_split_indices(scam_records, train_ratio, val_ratio, test_ratio, seed)
+        b_tr, b_va, b_te = _group_split_indices(
+            benign_records, train_ratio, val_ratio, test_ratio, seed + 100
+        )
+        train = sorted([*s_tr, *b_tr], key=lambda r: r.id)
+        val = sorted([*s_va, *b_va], key=lambda r: r.id)
+        test = sorted([*s_te, *b_te], key=lambda r: r.id)
+        return train, val, test
+
+    return _group_split_indices(list(records), train_ratio, val_ratio, test_ratio, seed)
+
+
 def split_records(
     records: Sequence[SampleRecord],
     train_ratio: float = 0.70,
-    val_ratio: float = 0.15,
-    test_ratio: float = 0.15,
+    val_ratio: float = 0.13,
+    test_ratio: float = 0.17,
     seed: int = 42,
+    *,
+    enforce_heldout_coverage: bool | None = None,
+    min_test_scam_families: int = 4,
+    min_test_benign_families: int = 3,
+    min_test_tactic_positives: int = 25,
 ) -> tuple[list[SampleRecord], list[SampleRecord], list[SampleRecord]]:
     """Split validated SampleRecords into train/val/test with zero family_id overlap."""
     if train_ratio <= 0 or val_ratio <= 0 or test_ratio <= 0:
@@ -109,24 +183,54 @@ def split_records(
             )
         family_labels[rec.family_id] = rec.label
 
-    scam_records = [r for r in records if r.label == 1]
-    benign_records = [r for r in records if r.label == 0]
-    scam_families = {r.family_id for r in scam_records}
-    benign_families = {r.family_id for r in benign_records}
+    should_enforce = (
+        enforce_heldout_coverage if enforce_heldout_coverage is not None else len(records) >= 200
+    )
 
-    if len(scam_families) >= 3 and len(benign_families) >= 3:
-        # Stratified by class at the family_id level so every split sees both scam and benign families.
-        s_tr, s_va, s_te = _group_split_indices(scam_records, train_ratio, val_ratio, test_ratio, seed)
-        b_tr, b_va, b_te = _group_split_indices(
-            benign_records, train_ratio, val_ratio, test_ratio, seed + 100
-        )
-        train = sorted([*s_tr, *b_tr], key=lambda r: r.id)
-        val = sorted([*s_va, *b_va], key=lambda r: r.id)
-        test = sorted([*s_te, *b_te], key=lambda r: r.id)
+    if not should_enforce:
+        train, val, test = _run_single_split(records, train_ratio, val_ratio, test_ratio, seed)
     else:
-        train, val, test = _group_split_indices(list(records), train_ratio, val_ratio, test_ratio, seed)
+        chosen: tuple[list[SampleRecord], list[SampleRecord], list[SampleRecord]] | None = None
+        last_error: AssertionError | None = None
+        for offset in range(128):
+            cand_train, cand_val, cand_test = _run_single_split(
+                records, train_ratio, val_ratio, test_ratio, seed + offset
+            )
+            try:
+                assert_zero_family_leakage(cand_train, cand_val, cand_test)
+                assert_heldout_test_coverage(
+                    cand_test,
+                    min_scam_families=min_test_scam_families,
+                    min_benign_families=min_test_benign_families,
+                    min_tactic_positives=min_test_tactic_positives,
+                )
+            except AssertionError as exc:
+                last_error = exc
+                continue
+
+            # Ensure train and val also observe at least 1 positive per tactic when possible.
+            train_tactics = count_tactic_positives(cand_train)
+            val_tactics = count_tactic_positives(cand_val)
+            if all(v > 0 for v in train_tactics.values()) and all(v > 0 for v in val_tactics.values()):
+                chosen = (cand_train, cand_val, cand_test)
+                break
+            if chosen is None:
+                chosen = (cand_train, cand_val, cand_test)
+
+        if chosen is None:
+            raise AssertionError(
+                f"Could not find a zero-leakage family split meeting held-out test coverage: {last_error}"
+            )
+        train, val, test = chosen
 
     assert_zero_family_leakage(train, val, test)
+    if should_enforce:
+        assert_heldout_test_coverage(
+            test,
+            min_scam_families=min_test_scam_families,
+            min_benign_families=min_test_benign_families,
+            min_tactic_positives=min_test_tactic_positives,
+        )
     if len(train) + len(val) + len(test) != len(records):
         raise AssertionError("Row count mismatch after splitting.")
 
@@ -144,18 +248,30 @@ def split_jsonl_file(
     input_path: str | Path,
     output_dir: str | Path,
     train_ratio: float = 0.70,
-    val_ratio: float = 0.15,
-    test_ratio: float = 0.15,
+    val_ratio: float = 0.13,
+    test_ratio: float = 0.17,
     seed: int = 42,
+    *,
+    enforce_heldout_coverage: bool | None = None,
+    min_test_scam_families: int = 4,
+    min_test_benign_families: int = 3,
+    min_test_tactic_positives: int = 25,
 ) -> dict[str, list[SampleRecord]]:
     """Load and validate JSONL input, split strictly by family_id, write and re-verify outputs."""
     records = load_and_validate_jsonl(input_path)
+    should_enforce = (
+        enforce_heldout_coverage if enforce_heldout_coverage is not None else len(records) >= 200
+    )
     train, val, test = split_records(
         records,
         train_ratio=train_ratio,
         val_ratio=val_ratio,
         test_ratio=test_ratio,
         seed=seed,
+        enforce_heldout_coverage=should_enforce,
+        min_test_scam_families=min_test_scam_families,
+        min_test_benign_families=min_test_benign_families,
+        min_test_tactic_positives=min_test_tactic_positives,
     )
 
     out_dir = Path(output_dir)
@@ -169,13 +285,20 @@ def split_jsonl_file(
     _write_jsonl(test_path, test)
     _write_jsonl(heldout_test_path, test)
 
-    # Re-load from disk and assert zero leakage on the persisted artifacts.
+    # Re-load from disk and assert zero leakage (and held-out coverage when enabled).
     reloaded_train = load_and_validate_jsonl(train_path)
     reloaded_val = load_and_validate_jsonl(val_path)
     reloaded_test = load_and_validate_jsonl(test_path)
     reloaded_heldout_test = load_and_validate_jsonl(heldout_test_path)
     assert_zero_family_leakage(reloaded_train, reloaded_val, reloaded_test)
     assert_zero_family_leakage(reloaded_train, reloaded_val, reloaded_heldout_test)
+    if should_enforce:
+        assert_heldout_test_coverage(
+            reloaded_heldout_test,
+            min_scam_families=min_test_scam_families,
+            min_benign_families=min_test_benign_families,
+            min_tactic_positives=min_test_tactic_positives,
+        )
 
     return {"train": reloaded_train, "val": reloaded_val, "test": reloaded_test}
 
@@ -186,8 +309,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--input",
-        default="data/raw/seed_examples.jsonl",
-        help="Input JSONL file path (default: data/raw/seed_examples.jsonl).",
+        default="data/raw/full_corpus.jsonl",
+        help="Input JSONL file path (default: data/raw/full_corpus.jsonl).",
     )
     parser.add_argument(
         "--output-dir",
@@ -195,8 +318,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Output directory for train/val/test JSONL files (default: data/processed).",
     )
     parser.add_argument("--train-ratio", type=float, default=0.70)
-    parser.add_argument("--val-ratio", type=float, default=0.15)
-    parser.add_argument("--test-ratio", type=float, default=0.15)
+    parser.add_argument("--val-ratio", type=float, default=0.13)
+    parser.add_argument("--test-ratio", type=float, default=0.17)
     parser.add_argument("--seed", type=int, default=42)
     return parser
 
@@ -215,10 +338,12 @@ def main(argv: list[str] | None = None) -> int:
         scam_count = sum(1 for r in rows if r.label == 1)
         benign_count = len(rows) - scam_count
         families = sorted({r.family_id for r in rows})
+        tactics = count_tactic_positives(rows)
         print(
             f"{split_name}: rows={len(rows)}, scam={scam_count}, "
             f"benign={benign_count}, families={len(families)} ({', '.join(families)})"
         )
+        print(f"  tactic_positives={tactics}")
     print("ZERO-LEAKAGE CHECK PASSED: 0 overlapping family_id values across train/val/test.")
     return 0
 

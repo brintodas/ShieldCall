@@ -11,12 +11,15 @@ import numpy as np
 import pytest
 
 from src.baselines import NaiveKeywordBaseline, TfidfLogRegBaseline, run_baselines
+from src.build_dataset import build_corpus
 from src.eval_zeroshot_llm import (
     build_zeroshot_messages,
     evaluate_zeroshot_llm,
     parse_llm_json_prediction,
 )
+from src.fetch_ood_banglaphish import fetch_and_normalize_banglaphish, transliterate_bn_to_banglish
 from src.metrics import compute_classification_metrics, encode_multilabel_tactics
+from src.rules import evaluate_rules
 from src.schema import ALLOWED_TACTICS, load_and_validate_jsonl
 from src.text_utils import extract_record_text, filter_records_for_view, normalize_banglish
 from src.train_classifier import (
@@ -71,7 +74,8 @@ def test_naive_and_tfidf_baselines_end_to_end(tmp_path: Path) -> None:
     assert out_json.exists()
     parsed = json.loads(out_json.read_text(encoding="utf-8"))
     assert parsed["dataset"]["zero_family_leakage_verified"] is True
-    assert parsed["dataset"]["test_rows"] == 8
+    assert parsed["dataset"]["test_rows"] == 310
+    assert len(parsed["dataset"]["test_families"]) >= 7
 
     for model_key in ("naive_keyword", "tfidf_char_wb_logreg"):
         for view_key in ("bangla_only", "banglish_only", "combined"):
@@ -186,3 +190,79 @@ def test_gpu_scripts_cli_help_and_no_mocked_results(tmp_path: Path) -> None:
 
     assert not Path("results/neural_eval.json").exists()
     assert not Path("results/zeroshot_llm.json").exists()
+
+
+def test_full_corpus_scale_balance_and_seed_provenance() -> None:
+    full_records = load_and_validate_jsonl("data/raw/full_corpus.jsonl")
+    assert len(full_records) == 1600
+    scam = [r for r in full_records if r.label == 1]
+    benign = [r for r in full_records if r.label == 0]
+    assert len(scam) == 800
+    assert len(benign) == 800
+    assert len({r.family_id for r in scam}) >= 16
+    assert len({r.family_id for r in benign}) >= 12
+
+    benign_fps = sum(
+        1 for r in benign if evaluate_rules(text_bn=r.text_bn, text_banglish=r.text_banglish).triggered
+    )
+    assert benign_fps / len(benign) <= 0.03
+
+    # Verify build_corpus preserves reviewed_by_native=True on manually reviewed seeds
+    seeds = load_and_validate_jsonl("data/raw/seed_examples.jsonl")
+    reviewed_seed = seeds[0].model_copy(update={"reviewed_by_native": True})
+    corpus = build_corpus(seed_records=[reviewed_seed, *seeds[1:]], seed=42)
+    by_id = {r.id: r for r in corpus}
+    assert by_id[reviewed_seed.id].reviewed_by_native is True
+    assert all(r.reviewed_by_native is False for r in corpus if r.id != reviewed_seed.id)
+
+
+def test_fetch_ood_banglaphish_offline_and_persisted_file(tmp_path: Path) -> None:
+    assert "bikash" in transliterate_bn_to_banglish("বিকাশ পিন").lower()
+
+    raw_ood = tmp_path / "raw_bp.jsonl"
+    raw_ood.write_text(
+        json.dumps(
+            {
+                "sample_id": "D01_0001",
+                "domain_id": "D01",
+                "text_bn": "আপনার বিকাশ ওটিপি কোড পাঠান এখনই।",
+                "label": "scam",
+                "label_binary": 1,
+                "source_type": "SMS",
+                "persuasion_tactic": "Authority + Fear",
+                "requested_sensitive_data": "OTP/PIN",
+            },
+            ensure_ascii=False,
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "sample_id": "D02_0002",
+                "domain_id": "D02",
+                "text_bn": "আম্মু বাসা ভাড়া ৫০০০ টাকা পাঠিয়েছি।",
+                "label": "legitimate",
+                "label_binary": 0,
+                "source_type": "Voice Call",
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    out_ood = tmp_path / "norm_bp.jsonl"
+    summary = fetch_and_normalize_banglaphish(
+        source_file=raw_ood,
+        output_path=out_ood,
+        expected_sha256=None,
+    )
+    assert summary["total_rows"] == 2
+    norm_recs = load_and_validate_jsonl(out_ood)
+    assert norm_recs[0].channel == "sms"
+    assert norm_recs[1].channel == "call_chunk"
+    assert all(r.reviewed_by_native is False for r in norm_recs)
+
+    # Verify the fetched data/raw/banglaphish_ood.jsonl works out of the box with load_ood_records
+    ood_samples = load_ood_records("data/raw/banglaphish_ood.jsonl")
+    assert len(ood_samples) == 900
+    assert sum(s.label == 1 for s in ood_samples) == 450
+    assert sum(s.label == 0 for s in ood_samples) == 450

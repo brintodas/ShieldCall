@@ -84,6 +84,7 @@ def test_combined_dual_rule_hit_with_parallel_fields() -> None:
         f"Nagad helpline {OFFICIAL_HELPLINES['nagad']} ba Rocket {OFFICIAL_HELPLINES['rocket']} e kotha bolun.",
         # Anti-fraud safety warnings must NOT trigger OTP/PIN rule
         "সতর্কতা: আপনার বিকাশ পিন বা ওটিপি কখনো কাউকে বলবেন না, এমনকি কাস্টমার কেয়ারকেও না।",
+        "আপু, কুমিল্লা থেকে বলছি—ফোনে কেউ যদি বিকাশ পিন বা ভেরিফিকেশন কোড জানতে চায়, কখনোই দিবেন না।",
         "Never share your bKash PIN or OTP with anyone, including customer care.",
         "Dada phone e keu jodi PIN ba verification code jante chay, kokhonoi diben na.",
         # Banglish lexical traps ('pin' inside Pintu/pink/shopping)

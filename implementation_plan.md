@@ -1,15 +1,7 @@
-# ShieldCall BD — Week 2 Implementation Plan (Text Core, Decision Fusion & $0 Baselines)
+# ShieldCall BD — Full-Scale (~1,600-Row) Dataset, Tactic-Guaranteed Holdout Splits & BanglaPhish-2026 OOD Plan
 
 ## Goal
-Build Week 2 of **ShieldCall BD** in `/Users/brintodas/Downloads/SheildCall BD` strictly adhering to `SPEC.md` and extending Week 1:
-1. Update `implementation_plan.md` **first** (both in the Antigravity artifact directory and workspace root) before editing any other files.
-2. Materialize `data/processed/test_heldout_families.jsonl` via `src/split_data.py` (while keeping `data/processed/test.jsonl` for Week 1 test compatibility) with verified zero `family_id` overlap across `train`, `val`, and `test_heldout_families`.
-3. Implement `src/fusion.py` combining multi-label tactic probabilities (`support_impersonation`, `otp_pin_extraction`, `fake_urgency`, `wrong_number_refund`) with `src/rules.py` using the exact Green / Yellow / Red escalation thresholds in `SPEC.md` Section 3, plus `tests/test_fusion.py` covering every boundary condition.
-4. Implement shared utilities (`src/text_utils.py` for Banglish normalization & text-view extraction; `src/metrics.py` for binary/multi-label metrics & p95 latency) used consistently across baselines, neural training, and zero-shot LLM evaluation.
-5. Implement `src/baselines.py` evaluating (a) the naive keyword list baseline and (b) `TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5))` + `LogisticRegression` (`OneVsRestClassifier` for multi-label tactics + binary scam head) across `bangla_only`, `banglish_only`, and `combined` views on `data/processed/test_heldout_families.jsonl`, saving real metrics and per-sample CPU p95 latency (ms) to `results/baselines.json`.
-6. Implement `src/train_classifier.py` (VRAM-friendly PyTorch/Transformers script for free >= 4 GB VRAM Kaggle/Colab GPUs) to fine-tune `csebuetnlp/banglabert` / `csebuetnlp/banglabert_small` and `csebuetnlp/banglishbert` with `BCEWithLogitsLoss`, strict `family_id` split verification, Banglish normalization benchmarking (`raw` vs `canonical`), optional `--ood-path` evaluation on `Xrenes/BanglaPhish-2026`, and output to `results/neural_eval.json` (only written when actual GPU/CPU training runs — never mocked).
-7. Implement `src/eval_zeroshot_llm.py` for the $0 4-bit NF4 quantized `Qwen/Qwen2.5-7B-Instruct` zero-shot baseline (runnable on free Kaggle/Colab GPUs) saving real evaluation output to `results/zeroshot_llm.json` (never mocked locally).
-8. Run `src/baselines.py` and `pytest -v` locally, inspect the real TF-IDF vs. naive keyword results, verify all tests pass, and append a comprehensive chronological Entry 2 to `BUILD_LOG.md` per `SPEC.md` Rule 6.
+Scale **ShieldCall BD** from the 40-row starter seed to a balanced **1,600-row** corpus (`800` scam + `800` hard-negative benign) with zero `family_id` leakage, guaranteed per-tactic test support (`>= 25` positive examples for every tactic), out-of-the-box `Xrenes/BanglaPhish-2026` OOD test-split ingestion, updated full-scale classical baselines in `results/baselines.json`, full `pytest` verification, and complete chronological documentation in `BUILD_LOG.md`.
 
 ---
 
@@ -19,29 +11,23 @@ Build Week 2 of **ShieldCall BD** in `/Users/brintodas/Downloads/SheildCall BD` 
 1. Update `/Users/brintodas/.gemini/antigravity/brain/3533a467-7548-48d9-8f98-70de8efd1328/implementation_plan.md`.
 2. Write the identical updated `implementation_plan.md` to `/Users/brintodas/Downloads/SheildCall BD/implementation_plan.md`.
 
-### Step 2: Update `src/split_data.py` to Persist `data/processed/test_heldout_families.jsonl`
-1. Edit `src/split_data.py` (`split_jsonl_file`) so that in addition to writing `train.jsonl`, `val.jsonl`, and `test.jsonl`, it also writes `test_heldout_families.jsonl` in `output_dir`, validates it via `load_and_validate_jsonl`, and verifies `assert_zero_family_leakage(reloaded_train, reloaded_val, reloaded_test_heldout)`.
-2. Run `python3 -m src.split_data` so `data/processed/test_heldout_families.jsonl` is materialized on disk and validated.
+### Step 2: Implement `src/build_dataset.py` & Generate `data/raw/full_corpus.jsonl` (1,600 Rows)
+1. Keep `data/raw/seed_examples.jsonl` (`40` rows) untouched so all Week 1 seed-contract tests continue to pass and seed provenance is preserved.
+2. Create `src/build_dataset.py` that deterministically (`--seed 42`) builds `data/raw/full_corpus.jsonl` containing **1,600 unique, schema-validated rows** (`800` scam across `20` distinct `family_id` templates × `40` rows + `800` hard-negative benign across `16` distinct `family_id` templates × `50` rows):
+   - Preserves `reviewed_by_native` from any existing seed records loaded from `--seed-path` (`True` stays `True`), while setting `reviewed_by_native: false` on all newly generated rows (`SPEC.md` Rule 5).
+   - Populates natural Bangla (`text_bn`), romanized Banglish (`text_banglish`), channel (`call_chunk` or `sms`), and validates every row with `src/schema.py`.
+   - Verifies benign rule false-positive rate stays `<= 0.03` via `src/rules.py`.
 
-### Step 3: Implement `src/fusion.py` & `tests/test_fusion.py`
-1. Create `src/fusion.py` implementing exact `SPEC.md` Section 3 thresholds (`0.45`, `0.50`, `0.80`), `normalize_tactic_probs`, `compute_neural_score`, `FusionDecision`, and `fuse_decision`.
-2. Create `tests/test_fusion.py` covering every boundary condition, tactic union, end-to-end integration with Bangla/Banglish prompts, and invalid input guards.
+### Step 3: Update `src/split_data.py` for Full-Scale Family Holdout & Per-Tactic Test Assertions
+1. Add `assert_heldout_test_coverage(test, min_scam_families=4, min_benign_families=3, min_tactic_positives=25)` in `src/split_data.py`.
+2. Update `split_records(...)` and `split_jsonl_file(...)` with default `--input data/raw/full_corpus.jsonl` and `--train-ratio 0.68 --val-ratio 0.13 --test-ratio 0.19` (~`310` test rows across `4` scam families and `3` benign families), searching deterministic `GroupShuffleSplit` seeds to satisfy zero `family_id` leakage, `>= 25` positive examples per tactic in `test_heldout_families.jsonl`, and non-zero tactic support in `train` and `val`.
+3. Materialize `data/processed/{train,val,test,test_heldout_families}.jsonl`.
 
-### Step 4: Implement Shared Text Normalization & Metrics Helpers (`src/text_utils.py`, `src/metrics.py`)
-1. Create `src/text_utils.py` (`TEXT_VIEWS`, `BANGLISH_NORM_MODES`, `normalize_banglish`, `extract_record_text`, `filter_records_for_view`).
-2. Create `src/metrics.py` (`encode_multilabel_tactics`, `compute_classification_metrics` with `scam_recall`, `benign_fpr`, `macro_f1`, `tactic_macro_f1`, and `p95_latency_ms`).
+### Step 4: Implement `src/fetch_ood_banglaphish.py` & Generate `data/raw/banglaphish_ood.jsonl`
+1. Download the official `Xrenes/BanglaPhish-2026` test split (`data/splits/test.jsonl`), verify its upstream SHA-256 checksum, transliterate `text_bn` to romanized `text_banglish`, map metadata to ShieldCall BD schema fields (`reviewed_by_native: false`), and save to `data/raw/banglaphish_ood.jsonl`.
+2. Verify both `load_and_validate_jsonl("data/raw/banglaphish_ood.jsonl")` and `src.train_classifier.load_ood_records("data/raw/banglaphish_ood.jsonl")` pass out of the box.
 
-### Step 5: Implement `src/baselines.py`
-1. Implement `NaiveKeywordBaseline` and `TfidfLogRegBaseline` (`TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5))` + `LogisticRegression` + `OneVsRestClassifier`) across `bangla_only`, `banglish_only`, and `combined` views (plus `combined_with_rule_fusion`).
-2. Evaluate on `data/processed/test_heldout_families.jsonl` with zero-leakage assertions and real per-sample CPU p95 latency measurement, saving to `results/baselines.json`.
-
-### Step 6: Implement `src/train_classifier.py`
-1. Reproducible PyTorch/Transformers multi-label fine-tuning script for `csebuetnlp/banglabert` / `csebuetnlp/banglabert_small` and `csebuetnlp/banglishbert` using `BCEWithLogitsLoss`, strict `family_id` split verification, `raw` vs `canonical` Banglish normalization benchmarking, optional `--ood-path` (`Xrenes/BanglaPhish-2026`), and output to `results/neural_eval.json` (only when actually executed).
-
-### Step 7: Implement `src/eval_zeroshot_llm.py`
-1. Reproducible 4-bit NF4 `Qwen/Qwen2.5-7B-Instruct` zero-shot evaluator runnable on free Kaggle/Colab GPUs, with unit-tested JSON prompt/parser and output to `results/zeroshot_llm.json` (only when actually executed).
-
-### Step 8: Write Week 2 Tests, Run `src/baselines.py` & `pytest`, and Append Entry 2 to `BUILD_LOG.md`
-1. Create `tests/test_baselines_and_pipeline.py`.
-2. Run `python3 -m src.split_data`, `python3 -m src.baselines`, `--help` checks, and `python3 -m pytest -v`.
-3. Inspect `results/baselines.json` and append full Entry 2 to `BUILD_LOG.md`.
+### Step 5: Update Tests, Re-Run `src/baselines.py` & `pytest`, and Append Entry 5 to `BUILD_LOG.md`
+1. Extend `tests/test_split_data.py` and `tests/test_baselines_and_pipeline.py` to test corpus generation, `assert_heldout_test_coverage`, `fetch_ood_banglaphish`, and full-scale split invariants.
+2. Run `python3 -m src.baselines` and `python3 -m pytest -v`.
+3. Append Entry 5 to `BUILD_LOG.md` with exact family counts, tactic distributions, commands, and full outputs.

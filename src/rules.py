@@ -14,7 +14,7 @@ OFFICIAL_HELPLINES: dict[str, str] = {
 }
 
 _BENGALI_DIGIT_TRANSLATION = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
-_CLAUSE_SPLIT_RE = re.compile(r"(?:[।.!?;,\n]+|\b(?:but|just)\b|(?:কিন্তু|তবে|শুধু))", re.IGNORECASE)
+_CLAUSE_SPLIT_RE = re.compile(r"(?:[।.!?;,\n—–]+|\b(?:but|just)\b|(?:কিন্তু|তবে|শুধু))", re.IGNORECASE)
 
 # --- Rule 1: Explicit OTP / PIN / verification-code extraction ---
 _CREDENTIAL_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -43,7 +43,7 @@ _CREDENTIAL_PATTERNS: tuple[re.Pattern[str], ...] = (
 _SOLICITATION_PATTERNS: tuple[re.Pattern[str], ...] = (
     # Bangla solicitation verbs & phrasing
     re.compile(
-        r"(?:বলেন|বলুন|বলো|বল|দেন|দিন|দাও|পাঠান|পাঠাও|জানান|জানাও|দেখান|দেখাও|"
+        r"(?:বলেন|বলুন|বলো|বল(?=$|[\s।.,!?;:—–-])|দেন|দিন|দাও|পাঠান|পাঠাও|জানান|জানাও|দেখান|দেখাও|"
         r"শেয়ার\s*কর\S*|কনফার্ম\s*কর\S*|টাইপ\s*কর\S*|ভেরিফাই\s*কর\S*|"
         r"রিপ্লাই\s*(?:দিন|দেন|কর\S*)|লিখে\s*(?:পাঠান|দেন|দিন))"
     ),

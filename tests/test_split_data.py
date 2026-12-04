@@ -6,8 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from src.schema import SampleRecord, load_and_validate_jsonl
-from src.split_data import assert_zero_family_leakage, split_jsonl_file, split_records
+from src.schema import ALLOWED_TACTICS, SampleRecord, load_and_validate_jsonl
+from src.split_data import (
+    assert_heldout_test_coverage,
+    assert_zero_family_leakage,
+    split_jsonl_file,
+    split_records,
+)
 
 
 def _build_fixture_records() -> list[SampleRecord]:
@@ -79,15 +84,50 @@ def test_assert_zero_family_leakage_catches_overlap() -> None:
 
 
 def test_split_jsonl_file_persists_valid_zero_leakage_splits(tmp_path: Path) -> None:
-    splits = split_jsonl_file("data/raw/seed_examples.jsonl", tmp_path, seed=42)
+    splits = split_jsonl_file(
+        "data/raw/seed_examples.jsonl",
+        tmp_path,
+        train_ratio=0.70,
+        val_ratio=0.15,
+        test_ratio=0.15,
+        seed=42,
+    )
     assert sum(len(rows) for rows in splits.values()) == 40
     assert_zero_family_leakage(splits["train"], splits["val"], splits["test"])
+
+
+def test_assert_heldout_test_coverage_rejects_underrepresented_tactics_or_families() -> None:
+    records = _build_fixture_records()
+    with pytest.raises(AssertionError, match="below 25 positives"):
+        assert_heldout_test_coverage(
+            records,
+            min_scam_families=4,
+            min_benign_families=3,
+            min_tactic_positives=25,
+        )
+
+    only_three_scam = [r for r in records if r.label == 0 or r.family_id in {"scam_fam_1", "scam_fam_2", "scam_fam_3"}]
+    with pytest.raises(AssertionError, match="at least 4 scam families"):
+        assert_heldout_test_coverage(only_three_scam, min_tactic_positives=1)
 
 
 def test_processed_splits_exist_and_have_zero_leakage() -> None:
     train = load_and_validate_jsonl(Path("data/processed/train.jsonl"))
     val = load_and_validate_jsonl(Path("data/processed/val.jsonl"))
     test = load_and_validate_jsonl(Path("data/processed/test.jsonl"))
+    test_heldout = load_and_validate_jsonl(Path("data/processed/test_heldout_families.jsonl"))
 
-    assert len(train) + len(val) + len(test) == 40
+    assert len(train) + len(val) + len(test_heldout) == 1600
+    assert len(test) == len(test_heldout)
+    assert 250 <= len(test_heldout) <= 320
     assert_zero_family_leakage(train, val, test)
+    assert_zero_family_leakage(train, val, test_heldout)
+
+    tactic_counts = assert_heldout_test_coverage(
+        test_heldout,
+        min_scam_families=4,
+        min_benign_families=3,
+        min_tactic_positives=25,
+    )
+    assert set(tactic_counts.keys()) == set(ALLOWED_TACTICS)
+    assert all(count >= 25 for count in tactic_counts.values())

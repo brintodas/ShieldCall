@@ -329,3 +329,135 @@ git add BUILD_LOG.md
 git commit -m "Document GitHub HTTPS push setup via gh CLI"
 git push -u origin main
 ```
+
+
+---
+
+## Entry 5 — 2026-12-04: Full-Scale 1,600-Row Corpus, Tactic-Guaranteed Family Splits & BanglaPhish-2026 OOD Ingestion
+
+### 1. Environment & Dependencies
+- **Python Interpreter:** `/opt/anaconda3/bin/python3` (`Python 3.13.5`)
+- **Packages Used:** `pydantic==2.14.4`, `scikit-learn==1.6.1`, `numpy==2.1.3`, `scipy==1.15.3`, `requests==2.32.3`, `pytest==8.3.4`
+
+---
+
+### 2. Folders & Files Created or Modified
+| Path | Action | Purpose |
+| :--- | :--- | :--- |
+| `implementation_plan.md` | Modified | Updated plan for scaling to 1,600 rows, tactic-guaranteed splits, and `BanglaPhish-2026` OOD normalization prior to code edits. |
+| `src/build_dataset.py` | Created | Deterministically generates the 1,600-row balanced Bangla + Banglish corpus (`800` scam across `20` families, `800` hard-negative benign across `16` families), preserving seed `reviewed_by_native` flags and tagging all new rows `reviewed_by_native: false`. |
+| `data/raw/full_corpus.jsonl` | Created | 1,600 schema-validated records (`800` scam, `800` benign, `800` `call_chunk`, `800` `sms`, `0/800` deterministic rule benign FPs). |
+| `src/rules.py` | Modified | Added em-dash/en-dash (`—`, `–`) to `_CLAUSE_SPLIT_RE` and word-end boundary `বল(?=$\|[\s।.,!?;:—–-])` to prevent `"বল"` matching inside `"বলছি"` ("I am speaking"). |
+| `src/split_data.py` | Modified | Added `count_tactic_positives()` and `assert_heldout_test_coverage()` (requiring `>= 4` scam families, `>= 3` benign families, `>= 25` positives per tactic in held-out test), defaulted CLI to `data/raw/full_corpus.jsonl` (`0.70 / 0.13 / 0.17`), and fixed `_group_split_indices()` when `n_holdout_groups == 2`. |
+| `data/processed/train.jsonl` | Modified | 1,070 rows (`520` scam, `550` benign, `24` families). |
+| `data/processed/val.jsonl` | Modified | 220 rows (`120` scam, `100` benign, `5` families). |
+| `data/processed/test.jsonl` & `data/processed/test_heldout_families.jsonl` | Modified | 310 rows (`160` scam across `4` families + `150` benign across `3` families = `7` held-out families; `0` overlap with `train` or `val`). |
+| `src/fetch_ood_banglaphish.py` | Created | Downloads `Xrenes/BanglaPhish-2026` `data/splits/test.jsonl`, verifies upstream SHA-256, transliterates `text_bn` to romanized `text_banglish`, maps metadata to ShieldCall BD schema (`reviewed_by_native: false`), and saves `data/raw/banglaphish_ood.jsonl`. |
+| `data/raw/banglaphish_ood.jsonl` | Created | 900 normalized `BanglaPhish-2026` test samples (`450` scam, `450` legitimate across `30` domain families), compatible with both `src/schema.py` and `src/train_classifier.py --ood-path data/raw/banglaphish_ood.jsonl`. |
+| `results/baselines.json` | Modified | Real full-scale baseline metrics evaluated on the 310-row `test_heldout_families.jsonl`. |
+| `tests/test_rules.py`, `tests/test_split_data.py`, `tests/test_baselines_and_pipeline.py` | Modified | Added unit/integration coverage for em-dash safety warnings, `assert_heldout_test_coverage`, `full_corpus.jsonl` balance/provenance, and `fetch_ood_banglaphish.py`. |
+
+---
+
+### 3. Exact Family & Tactic Distributions
+
+#### `data/raw/full_corpus.jsonl` (`1,600` rows: `800` scam / `20` families, `800` benign / `16` families)
+- **Tactic positives:** `support_impersonation: 519`, `otp_pin_extraction: 520`, `fake_urgency: 518`, `wrong_number_refund: 240`
+- **Channels:** `call_chunk: 800`, `sms: 800`
+- **Scam families (`40` rows each):**
+  `scam_fam_01_fake_freeze`, `scam_fam_02_wrong_number`, `scam_fam_03_fake_helpline`, `scam_fam_04_lottery_bonus`, `scam_fam_05_kyc_officer`, `scam_fam_06_deceptive_warning`, `scam_fam_07_refund_code_trick`, `scam_fam_08_hack_scare_helpline`, `scam_fam_09_cashback_pin`, `scam_fam_10_stipend_officer`, `scam_fam_11_agent_wrong_cashin`, `scam_fam_12_remittance_release_pin`, `scam_fam_13_sim_clone_block`, `scam_fam_14_double_charge_refund`, `scam_fam_15_loan_approval_pin`, `scam_fam_16_wrong_recharge_plea`, `scam_fam_17_tax_vat_freeze`, `scam_fam_18_eid_salami_otp_bait`, `scam_fam_19_overpayment_return_scam`, `scam_fam_20_limit_upgrade_officer`
+- **Benign families (`50` rows each):**
+  `benign_fam_01_family_transfer`, `benign_fam_02_delivery_cod`, `benign_fam_03_official_advisory`, `benign_fam_04_security_warning`, `benign_fam_05_rent_bills`, `benign_fam_06_urgent_recharge`, `benign_fam_07_friends_split`, `benign_fam_08_tuition_fee`, `benign_fam_09_pure_banglish`, `benign_fam_10_merchant_payment`, `benign_fam_11_honest_wrong_number_check`, `benign_fam_12_salary_wage_payout`, `benign_fam_13_bus_train_ticket`, `benign_fam_14_charity_zakat_donation`, `benign_fam_15_cashout_agent_normal`, `benign_fam_16_ecommerce_order_confirm`
+
+#### Zero-Leakage Splits (`data/processed/`)
+- **`train.jsonl` (`1,070` rows — `520` scam, `550` benign, `24` families):**
+  - Tactics: `{'support_impersonation': 399, 'otp_pin_extraction': 320, 'fake_urgency': 358, 'wrong_number_refund': 160}`
+  - Benign (`11` families × `50`): `benign_fam_01_family_transfer`, `benign_fam_02_delivery_cod`, `benign_fam_03_official_advisory`, `benign_fam_04_security_warning`, `benign_fam_05_rent_bills`, `benign_fam_06_urgent_recharge`, `benign_fam_08_tuition_fee`, `benign_fam_11_honest_wrong_number_check`, `benign_fam_12_salary_wage_payout`, `benign_fam_13_bus_train_ticket`, `benign_fam_16_ecommerce_order_confirm`
+  - Scam (`13` families × `40`): `scam_fam_03_fake_helpline`, `scam_fam_04_lottery_bonus`, `scam_fam_05_kyc_officer`, `scam_fam_07_refund_code_trick`, `scam_fam_08_hack_scare_helpline`, `scam_fam_10_stipend_officer`, `scam_fam_11_agent_wrong_cashin`, `scam_fam_13_sim_clone_block`, `scam_fam_14_double_charge_refund`, `scam_fam_15_loan_approval_pin`, `scam_fam_17_tax_vat_freeze`, `scam_fam_19_overpayment_return_scam`, `scam_fam_20_limit_upgrade_officer`
+- **`val.jsonl` (`220` rows — `120` scam, `100` benign, `5` families):**
+  - Tactics: `{'support_impersonation': 80, 'otp_pin_extraction': 80, 'fake_urgency': 120, 'wrong_number_refund': 40}`
+  - Families: `benign_fam_09_pure_banglish` (`50`), `benign_fam_15_cashout_agent_normal` (`50`), `scam_fam_01_fake_freeze` (`40`), `scam_fam_02_wrong_number` (`40`), `scam_fam_12_remittance_release_pin` (`40`)
+- **`test_heldout_families.jsonl` (`310` rows — `160` scam, `150` benign, `7` families):**
+  - Tactics: `{'support_impersonation': 40, 'otp_pin_extraction': 120, 'fake_urgency': 40, 'wrong_number_refund': 40}` (every tactic `>= 25`)
+  - Families: `benign_fam_07_friends_split` (`50`), `benign_fam_10_merchant_payment` (`50`), `benign_fam_14_charity_zakat_donation` (`50`), `scam_fam_06_deceptive_warning` (`40`), `scam_fam_09_cashback_pin` (`40`), `scam_fam_16_wrong_recharge_plea` (`40`), `scam_fam_18_eid_salami_otp_bait` (`40`)
+
+#### `data/raw/banglaphish_ood.jsonl` (`900` rows — `450` scam, `450` benign, `30` domain families × `30` rows)
+- Source: `https://raw.githubusercontent.com/Xrenes/BanglaPhish-2026/main/data/splits/test.jsonl`
+- Verified SHA-256: `3027127d303c5cafe80288dc173aa952343dd4671d024f508740e3279a067c78`
+- Inferred tactic counts: `{'support_impersonation': 278, 'otp_pin_extraction': 362, 'fake_urgency': 305, 'wrong_number_refund': 53}`
+
+---
+
+### 4. Plain-English Micro-Decisions & Errors Fixed
+1. **Substring Bug Caught in `src/rules.py` (`"বল"` inside `"বলছি"`):**
+   - *Error encountered:* Initial `full_corpus.jsonl` generation showed `12/800` (`1.5%`) benign FPs, all on `benign_fam_04_security_warning` rows containing `"থেকে বলছি—ফোনে কেউ যদি বিকাশ পিন বা ভেরিফিকেশন কোড জানতে চায়, কখনোই দিবেন না।"`. The solicitation regex matched `"বল"` inside `"বলছি"` ("I am speaking") and did not split on em-dash `—`.
+   - *Fix:* Added `—`/`–` to `_CLAUSE_SPLIT_RE` and required a word boundary after `"বল"` (`বল(?=$|[\s।.,!?;:—–-])`). Benign rule FPs dropped from `12/800` to **`0/800` (`0.0000%`)**.
+2. **Holdout Split Ratio (`0.70 / 0.13 / 0.17`) & `n_holdout_groups == 2` Guard in `src/split_data.py`:**
+   - *Why `0.70 / 0.13 / 0.17`:* With `20` scam families (`40` rows each) and `16` benign families (`50` rows each), `0.13 + 0.17 = 0.30` puts `6` scam and `5` benign families into holdout, and `0.17 / 0.30` yields `4` scam families (`160` rows) + `3` benign families (`150` rows) = **`310` test rows** with `>= 40` positives on every tactic.
+   - *Error encountered:* Using asymmetric `val_ratio=0.13, test_ratio=0.17` on the small 6-family unit-test fixture (`n_holdout_groups=2`) caused `sklearn`'s `GroupShuffleSplit` (`math.ceil(2 * 0.5667) = 2`) to leave `0` validation groups (`ValueError`).
+   - *Fix:* When `n_holdout_groups == 2`, `_group_split_indices()` sets `test_size=1` (1 family to val, 1 family to test), keeping both small fixtures and full-scale splits valid.
+3. **Full-Scale Classical Baseline Gains (`results/baselines.json`):**
+   - Scaling from `28` to `1,070` training rows boosted `tfidf_char_wb_logreg` (`combined`) from `0.750` recall / `0.214` tactic F1 up to **`0.938` recall**, **`0.000` benign FPR**, **`0.968` macro-F1**, and **`0.757` tactic macro-F1** (with `wrong_number_refund` F1 reaching `1.000`!).
+   - In contrast, `naive_keyword` (`combined`) dropped to `0.875` recall and suffered `0.333` benign FPR (`0.770` macro-F1).
+   - `tfidf_char_wb_logreg` + `src/fusion.py` (`combined_with_rule_fusion`) achieved **`1.000` recall**, **`0.000` FPR**, **`1.000` macro-F1**, and **`0.833` tactic macro-F1** at **`1.578 ms`** CPU p95 latency.
+
+---
+
+### 5. Exact Terminal Commands & Outputs
+
+```bash
+python3 -m src.build_dataset && python3 -m src.schema data/raw/full_corpus.jsonl
+```
+```text
+WROTE data/raw/full_corpus.jsonl: total=1600, scam=800 (20 families), benign=800 (16 families), reviewed_by_native=0
+Channels: {'call_chunk': 800, 'sms': 800}
+Tactic positive counts: {'support_impersonation': 519, 'otp_pin_extraction': 520, 'fake_urgency': 518, 'wrong_number_refund': 240}
+Deterministic rule benign FPs: 0/800 (0.0000%)
+VALID data/raw/full_corpus.jsonl: rows=1600, scam=800, benign=800, families=36, reviewed_by_native=0
+```
+
+```bash
+python3 -m src.split_data && python3 -m src.fetch_ood_banglaphish
+```
+```text
+train: rows=1070, scam=520, benign=550, families=24 (...)
+  tactic_positives={'support_impersonation': 399, 'otp_pin_extraction': 320, 'fake_urgency': 358, 'wrong_number_refund': 160}
+val: rows=220, scam=120, benign=100, families=5 (...)
+  tactic_positives={'support_impersonation': 80, 'otp_pin_extraction': 80, 'fake_urgency': 120, 'wrong_number_refund': 40}
+test: rows=310, scam=160, benign=150, families=7 (...)
+  tactic_positives={'support_impersonation': 40, 'otp_pin_extraction': 120, 'fake_urgency': 40, 'wrong_number_refund': 40}
+ZERO-LEAKAGE CHECK PASSED: 0 overlapping family_id values across train/val/test.
+SAVED data/raw/banglaphish_ood.jsonl: rows=900, scam=450, benign=450, families=30, sha256=3027127d303c5cafe80288dc173aa952343dd4671d024f508740e3279a067c78
+```
+
+```bash
+python3 -m src.baselines && python3 -m pytest -v
+```
+```text
+Evaluated held-out test split: data/processed/test_heldout_families.jsonl (rows=310)
+Model                    | View                       | Recall |    FPR | MacroF1 |  TacF1 | p95(ms)
+----------------------------------------------------------------------------------------------------
+naive_keyword            | bangla_only                |  0.875 |  0.327 |   0.774 |  0.793 |   0.014
+naive_keyword            | banglish_only              |  0.875 |  0.173 |   0.851 |  0.839 |   0.009
+naive_keyword            | combined                   |  0.875 |  0.333 |   0.770 |  0.792 |   0.019
+tfidf_char_wb_logreg     | bangla_only                |  0.900 |  0.000 |   0.948 |  0.713 |   1.194
+tfidf_char_wb_logreg     | banglish_only              |  0.912 |  0.000 |   0.955 |  0.739 |   0.984
+tfidf_char_wb_logreg     | combined                   |  0.938 |  0.000 |   0.968 |  0.757 |   1.239
+tfidf_char_wb_logreg     | combined_with_rule_fusion  |  1.000 |  0.000 |   1.000 |  0.833 |   1.578
+Saved real baseline metrics to results/baselines.json
+
+============================== 94 passed in 5.85s ==============================
+```
+
+
+---
+
+## Entry 6 — 2026-12-04: Commit & Push Full-Scale 1,600-Row Corpus, Splits & OOD Dataset to GitHub
+
+### Commands Executed
+```bash
+git add .
+git status --short
+git commit -m "Scale corpus to 1,600 rows, enforce tactic holdout splits, add BanglaPhish-2026 OOD"
+git push origin main
+```
