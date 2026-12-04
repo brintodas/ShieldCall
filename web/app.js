@@ -857,77 +857,131 @@ function setupMicTab() {
     startBtn.disabled = true;
   }
 
+  const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const MIC_LANG_FALLBACKS = ["bn-BD", "bn-IN", "bn", "en-IN"];
+  let micLangIndex = 0;
+  let micSessionFinal = "";
+  let micRestartTimer = null;
+
   function clearMicTimers() {
+    clearTimeout(micRestartTimer);
+    micRestartTimer = null;
     for (const id of state.micTimers) clearTimeout(id);
     state.micTimers = [];
   }
 
-  function stopListening() {
+  function stopListening(noticeText = null, isWarn = false) {
     state.isListening = false;
+    clearTimeout(micRestartTimer);
+    micRestartTimer = null;
+    if (micSessionFinal) {
+      state.micFinalTranscript = `${state.micFinalTranscript} ${micSessionFinal}`.trim();
+      micSessionFinal = "";
+    }
     if (state.recognition) {
       try {
         state.recognition.stop();
       } catch {
         // Ignore already-stopped recognition instances
       }
+      state.recognition = null;
     }
     startBtn.disabled = !SpeechRec;
     stopBtn.disabled = true;
-    statusBadge.textContent = "Idle";
-    statusBadge.className = "badge badge-neutral";
+    statusBadge.textContent = noticeText || "Idle";
+    statusBadge.className = isWarn ? "badge badge-warn" : "badge badge-neutral";
   }
 
-  startBtn.addEventListener("click", () => {
-    if (!SpeechRec || state.isListening) return;
-    clearMicTimers();
+  function startRecognitionCycle(fromGesture = false) {
+    if (!SpeechRec || !state.isListening) return false;
     const recognition = new SpeechRec();
-    recognition.lang = "bn-BD";
-    recognition.continuous = true;
+    const activeLang = MIC_LANG_FALLBACKS[micLangIndex] || "bn-BD";
+    recognition.lang = activeLang;
+    recognition.continuous = !IS_MOBILE;
     recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
     state.recognition = recognition;
-    state.isListening = true;
-    state.micFinalTranscript = transcriptBox.value.trim();
+    micSessionFinal = "";
 
     recognition.onresult = (event) => {
+      let sessionFinal = "";
       let interim = "";
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      for (let i = 0; i < event.results.length; i += 1) {
         const res = event.results[i];
-        if (res.isFinal) {
-          state.micFinalTranscript = `${state.micFinalTranscript} ${res[0].transcript}`.trim();
-        } else {
-          interim += ` ${res[0].transcript}`;
-        }
+        const piece = (res[0]?.transcript || "").trim();
+        if (!piece) continue;
+        if (res.isFinal) sessionFinal = `${sessionFinal} ${piece}`.trim();
+        else interim = `${interim} ${piece}`.trim();
       }
-      const rolling = `${state.micFinalTranscript} ${interim}`.trim();
+      micSessionFinal = sessionFinal;
+      const rolling = `${state.micFinalTranscript} ${sessionFinal} ${interim}`.replace(/\s+/g, " ").trim();
       transcriptBox.value = rolling;
       void evaluateMicTranscript(rolling);
     };
 
     recognition.onerror = (event) => {
-      statusBadge.textContent = `Mic Notice: ${event.error}`;
-      statusBadge.className = "badge badge-warn";
-      stopListening();
+      if (event.error === "no-speech" || event.error === "aborted") {
+        return;
+      }
+      if (event.error === "language-not-supported" && micLangIndex + 1 < MIC_LANG_FALLBACKS.length) {
+        micLangIndex += 1;
+        statusBadge.textContent = `Switching to ${MIC_LANG_FALLBACKS[micLangIndex]}...`;
+        statusBadge.className = "badge badge-warn";
+        return;
+      }
+      const messages = {
+        "not-allowed": "Mic blocked (allow Chrome on Android or Safari on iPhone)",
+        "service-not-allowed": "Mic blocked (allow Chrome on Android or Safari on iPhone)",
+        "audio-capture": "Mic busy or unavailable",
+        network: "Speech needs internet on mobile",
+      };
+      stopListening(messages[event.error] || `Mic Notice: ${event.error}`, true);
     };
 
     recognition.onend = () => {
-      if (state.isListening) {
-        stopListening();
+      if (micSessionFinal) {
+        state.micFinalTranscript = `${state.micFinalTranscript} ${micSessionFinal}`.trim();
+        micSessionFinal = "";
       }
+      if (!state.isListening || state.recognition !== recognition) {
+        return;
+      }
+      clearTimeout(micRestartTimer);
+      micRestartTimer = setTimeout(() => {
+        if (!state.isListening) return;
+        const ok = startRecognitionCycle(false);
+        if (!ok) {
+          stopListening("Paused — tap Start Listening", true);
+        }
+      }, IS_MOBILE ? 250 : 100);
     };
 
     try {
       recognition.start();
-      startBtn.disabled = true;
-      stopBtn.disabled = false;
-      statusBadge.textContent = "Listening (bn-BD)...";
+      if (fromGesture) {
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+      }
+      statusBadge.textContent = `Listening (${activeLang})...`;
       statusBadge.className = "badge badge-ok";
+      return true;
     } catch (err) {
-      statusBadge.textContent = `Start failed: ${err.message}`;
-      stopListening();
+      if (!fromGesture) return false;
+      stopListening(`Start failed: ${err.message}`, true);
+      return false;
     }
+  }
+
+  startBtn.addEventListener("click", () => {
+    if (!SpeechRec || state.isListening) return;
+    clearMicTimers();
+    micLangIndex = 0;
+    state.isListening = true;
+    state.micFinalTranscript = transcriptBox.value.trim();
+    startRecognitionCycle(true);
   });
 
-  stopBtn.addEventListener("click", stopListening);
+  stopBtn.addEventListener("click", () => stopListening());
   clearBtn.addEventListener("click", () => {
     clearMicTimers();
     state.micFinalTranscript = "";

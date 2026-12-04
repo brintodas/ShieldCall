@@ -51,12 +51,20 @@ const SAMPLES = {
   safe: "আম্মু, বাজারের জন্য বিকাশে পাঁচশো টাকা পাঠিয়েছি। সন্ধ্যায় বাসায় ফিরে বাকি হিসাব করব।",
 };
 
+const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const IS_IOS_OTHER_BROWSER = /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
+const LANG_FALLBACKS = ["bn-BD", "bn-IN", "bn", "en-IN"];
+
 const state = {
   scorer: null,
   recognition: null,
   listening: false,
+  committedText: "",
+  sessionFinal: "",
   finalText: "",
   interimText: "",
+  langIndex: 0,
+  restartTimer: null,
   sampleTimer: null,
   lastKey: "",
   renderToken: 0,
@@ -216,68 +224,152 @@ function stopSample() {
   state.sampleTimer = null;
 }
 
-function setListeningUi(on) {
+function setListeningUi(on, customLabel = null) {
   state.listening = on;
   const btn = $("mic-btn");
   btn.setAttribute("aria-pressed", String(on));
   btn.setAttribute("aria-label", on ? "Stop listening" : "Start listening");
-  $("mic-label").textContent = on ? "Listening… tap to stop" : "Tap to listen";
+  if (customLabel) {
+    $("mic-label").textContent = customLabel;
+  } else if (on) {
+    const lang = LANG_FALLBACKS[state.langIndex] || "bn-BD";
+    $("mic-label").textContent = `Listening (${lang})… tap to stop`;
+  } else {
+    $("mic-label").textContent = "Tap to listen";
+  }
+}
+
+function clearRestartTimer() {
+  clearTimeout(state.restartTimer);
+  state.restartTimer = null;
+}
+
+function createAndStartRecognition(fromGesture = false) {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Rec || !state.listening) return false;
+
+  const rec = new Rec();
+  const activeLang = LANG_FALLBACKS[state.langIndex] || "bn-BD";
+  rec.lang = activeLang;
+  // Mobile Chrome duplicates/stalls with continuous=true; use discrete chunks + fresh restart.
+  rec.continuous = !IS_MOBILE;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  state.recognition = rec;
+  state.sessionFinal = "";
+
+  rec.onresult = (event) => {
+    let sessionFinal = "";
+    let interim = "";
+    for (let i = 0; i < event.results.length; i += 1) {
+      const r = event.results[i];
+      const transcript = (r[0]?.transcript || "").trim();
+      if (!transcript) continue;
+      if (r.isFinal) sessionFinal = `${sessionFinal} ${transcript}`.trim();
+      else interim = `${interim} ${transcript}`.trim();
+    }
+    state.sessionFinal = sessionFinal;
+    state.finalText = `${state.committedText} ${sessionFinal}`.trim();
+    state.interimText = interim;
+    refresh();
+  };
+
+  rec.onerror = (event) => {
+    if (event.error === "no-speech" || event.error === "aborted") {
+      return;
+    }
+    if (event.error === "language-not-supported") {
+      if (state.langIndex + 1 < LANG_FALLBACKS.length) {
+        state.langIndex += 1;
+        setListeningUi(true, `Switching to ${LANG_FALLBACKS[state.langIndex]}…`);
+        return;
+      }
+      stopListening("Bangla speech is not supported on this phone.");
+      return;
+    }
+    if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+      stopListening("Microphone blocked. Allow mic access (Chrome on Android or Safari on iPhone).");
+      return;
+    }
+    if (event.error === "audio-capture") {
+      stopListening("Microphone busy or unavailable (close any active call recorder or call app).");
+      return;
+    }
+    if (event.error === "network") {
+      stopListening("Phone speech recognition needs an internet connection.");
+      return;
+    }
+    stopListening(`Mic error: ${event.error}`);
+  };
+
+  // Mobile/desktop Chrome stops after a speech pause; commit chunk and spawn a fresh instance.
+  rec.onend = () => {
+    if (state.sessionFinal) {
+      state.committedText = `${state.committedText} ${state.sessionFinal}`.trim();
+      state.sessionFinal = "";
+    }
+    state.finalText = state.committedText;
+    state.interimText = "";
+    if (!state.listening || state.recognition !== rec) {
+      refresh();
+      return;
+    }
+    clearRestartTimer();
+    state.restartTimer = setTimeout(() => {
+      if (!state.listening) return;
+      const restarted = createAndStartRecognition(false);
+      if (!restarted) {
+        stopListening("Paused — tap mic again to keep listening");
+      }
+    }, IS_MOBILE ? 250 : 100);
+  };
+
+  try {
+    rec.start();
+    if (fromGesture) {
+      setListeningUi(true);
+      refresh();
+    } else {
+      $("mic-label").textContent = `Listening (${activeLang})… tap to stop`;
+    }
+    return true;
+  } catch (err) {
+    if (!fromGesture) {
+      return false;
+    }
+    stopListening(err?.message ? `Could not start mic: ${err.message}` : "Could not start the microphone.");
+    return false;
+  }
 }
 
 function startListening() {
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Rec) return;
   stopSample();
+  clearRestartTimer();
+  state.committedText = "";
+  state.sessionFinal = "";
   state.finalText = "";
   state.interimText = "";
   state.lastKey = "";
-
-  const rec = new Rec();
-  rec.lang = "bn-BD";
-  rec.continuous = true;
-  rec.interimResults = true;
-  state.recognition = rec;
-
-  rec.onresult = (event) => {
-    let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i += 1) {
-      const r = event.results[i];
-      if (r.isFinal) state.finalText = `${state.finalText} ${r[0].transcript}`.trim();
-      else interim += ` ${r[0].transcript}`;
-    }
-    state.interimText = interim.trim();
-    refresh();
-  };
-
-  rec.onerror = (event) => {
-    if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-      $("mic-label").textContent = "Microphone blocked. Allow access and try again.";
-      setListeningUi(false);
-      state.recognition = null;
-    }
-  };
-
-  // Chrome stops after a pause in speech; keep going until the user stops.
-  rec.onend = () => {
-    if (state.listening && state.recognition === rec) {
-      try { rec.start(); } catch { /* already restarting */ }
-    }
-  };
-
-  try {
-    rec.start();
-    setListeningUi(true);
-    refresh();
-  } catch {
-    $("mic-label").textContent = "Could not start the microphone.";
-  }
+  state.langIndex = 0;
+  state.listening = true;
+  createAndStartRecognition(true);
 }
 
-function stopListening() {
+function stopListening(notice = null) {
+  clearRestartTimer();
   const rec = state.recognition;
   state.recognition = null;
-  setListeningUi(false);
-  if (rec) { try { rec.stop(); } catch { /* ignore */ } }
+  setListeningUi(false, notice);
+  if (rec) {
+    try { rec.stop(); } catch { /* ignore */ }
+  }
+  if (state.sessionFinal) {
+    state.committedText = `${state.committedText} ${state.sessionFinal}`.trim();
+    state.sessionFinal = "";
+  }
+  state.finalText = state.committedText;
   state.interimText = "";
   refresh();
 }
@@ -285,6 +377,8 @@ function stopListening() {
 function playSample(kind) {
   if (state.listening) stopListening();
   stopSample();
+  state.committedText = "";
+  state.sessionFinal = "";
   state.finalText = "";
   state.interimText = "";
   state.lastKey = "";
@@ -311,12 +405,21 @@ async function init() {
   if (!supported) {
     mic.disabled = true;
     $("mic-label").textContent = "Not available in this browser";
+    if (IS_IOS_OTHER_BROWSER) {
+      $("unsupported").textContent =
+        "Live voice listening on iPhone only works in Safari. Open this page in Safari, or try the examples below.";
+    } else if (IS_MOBILE) {
+      $("unsupported").textContent =
+        "Live voice listening needs Chrome on Android or Safari on iPhone. You can still try the examples below.";
+    }
     $("unsupported").hidden = false;
   }
 
   mic.addEventListener("click", () => (state.listening ? stopListening() : startListening()));
   $("clear-btn").addEventListener("click", () => {
     stopSample();
+    state.committedText = "";
+    state.sessionFinal = "";
     state.finalText = "";
     state.interimText = "";
     state.lastKey = "";
