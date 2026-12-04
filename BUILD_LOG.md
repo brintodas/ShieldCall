@@ -307,3 +307,25 @@ git push -u origin main
   ```
 - SSH check (`ssh -T -o BatchMode=yes git@github.com`) also returned `Permission denied (publickey)`.
 - **Resolution for User:** Authenticate locally with either a GitHub Personal Access Token (over HTTPS) or add `~/.ssh/id_ed25519.pub` to GitHub SSH settings and run `git push -u origin main`.
+
+
+---
+
+## Entry 4 — 2026-12-04: GitHub Push via `gh` HTTPS Authentication (Port 22 SSH Timeout Resolution)
+
+### 1. Issue Encountered & Root Cause
+- When `origin` was pointed to SSH (`git@github.com:brintodas/ShieldCall.git`), pushing timed out on port 22:
+  ```text
+  ssh: connect to host github.com port 22: Operation timed out
+  fatal: Could not read from remote repository.
+  ```
+- Outbound TCP port 22 is blocked on the current network, while `gh` CLI (`github.com` account `brintodas`) was already authenticated over HTTPS (`repo`, `workflow`, `gist`, `read:org` scopes).
+
+### 2. Resolution & Exact Commands
+```bash
+git remote set-url origin https://github.com/brintodas/ShieldCall.git
+gh auth setup-git
+git add BUILD_LOG.md
+git commit -m "Document GitHub HTTPS push setup via gh CLI"
+git push -u origin main
+```
