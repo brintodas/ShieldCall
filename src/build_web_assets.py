@@ -184,9 +184,20 @@ def export_char_wb_logreg_json(
     test_records = load_and_validate_jsonl(test_path)
     assert_zero_family_leakage(train_records, val_records, test_records)
 
-    texts = [extract_record_text(rec, view="combined", banglish_norm="raw") for rec in train_records]
-    y_bin = np.asarray([rec.label for rec in train_records], dtype=np.int64)
-    y_tactics = encode_multilabel_tactics(train_records)
+    base_tactics = encode_multilabel_tactics(train_records)
+    texts: list[str] = []
+    bin_labels: list[int] = []
+    tactic_rows: list[np.ndarray] = []
+    for idx, rec in enumerate(train_records):
+        for view_name in ("bangla_only", "banglish_only"):
+            text_val = extract_record_text(rec, view=view_name, banglish_norm="raw")
+            if text_val.strip():
+                texts.append(text_val)
+                bin_labels.append(rec.label)
+                tactic_rows.append(base_tactics[idx])
+
+    y_bin = np.asarray(bin_labels, dtype=np.int64)
+    y_tactics = np.vstack(tactic_rows)
 
     vectorizer = TfidfVectorizer(
         analyzer="char_wb",
@@ -233,7 +244,7 @@ def export_char_wb_logreg_json(
         "schema_version": 1,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "model_type": "tfidf_char_wb_logreg",
-        "view": "combined",
+        "view": "bangla_and_banglish_single_script",
         "banglish_norm": "raw",
         "analyzer": "char_wb",
         "ngram_range": [3, 5],

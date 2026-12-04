@@ -11,6 +11,7 @@ import { evaluateRules } from "./rules.js";
 import {
   ALLOWED_TACTICS,
   CharWbLinearScorer,
+  DEFAULT_HF_ONNX_MODEL_URL,
   OnnxBrowserClassifier,
   fuseDecision,
 } from "./fusion.js";
@@ -53,6 +54,9 @@ const MIC_SIMULATIONS = {
 const state = {
   charWbScorer: null,
   onnxClassifier: new OnnxBrowserClassifier(),
+  smsEngine: "hybrid_char_wb",
+  smsAnalyzeSeq: 0,
+  smsDebounceTimer: null,
   demoClips: [],
   selectedClipIndex: 0,
   replayTimerIds: [],
@@ -208,6 +212,24 @@ function zeroTacticProbs() {
   };
 }
 
+function renderRuleChips(containerEl, matchedRules) {
+  containerEl.replaceChildren();
+  const rules = Array.isArray(matchedRules) ? matchedRules : [];
+  if (rules.length === 0) {
+    const chip = document.createElement("span");
+    chip.className = "rule-chip rule-chip-none";
+    chip.textContent = "0 Triggered";
+    containerEl.appendChild(chip);
+    return;
+  }
+  for (const ruleName of rules) {
+    const chip = document.createElement("span");
+    chip.className = "rule-chip rule-chip-hit";
+    chip.textContent = ruleName;
+    containerEl.appendChild(chip);
+  }
+}
+
 async function scoreTextLocally(text, engine = "hybrid_char_wb") {
   const t0 = performance.now();
   const cleanText = String(text || "").trim();
@@ -216,61 +238,172 @@ async function scoreTextLocally(text, engine = "hybrid_char_wb") {
       decision: fuseDecision(zeroTacticProbs(), { text: "" }),
       latencyMs: performance.now() - t0,
       engineUsed: engine,
+      engineLabel: engine === "onnx_int8" ? "ONNX WASM" : engine === "rules_only" ? "Rules" : "TF-IDF",
     };
   }
 
   let tacticProbs = zeroTacticProbs();
   let binaryScamProb = 0.0;
   let engineUsed = engine;
+  let engineLabel = "Rules";
+  let inferenceMs = null;
 
   if (engine === "onnx_int8" && state.onnxClassifier.isReady) {
-    tacticProbs = await state.onnxClassifier.predictProbs(cleanText);
+    const tOnnx0 = performance.now();
+    const res = await state.onnxClassifier.predictProbs(cleanText);
+    tacticProbs = res.tacticProbs;
     binaryScamProb = Math.max(...Object.values(tacticProbs));
+    inferenceMs = res.inferenceMs ?? performance.now() - tOnnx0;
+    engineLabel = "ONNX WASM";
   } else if (engine !== "rules_only" && state.charWbScorer) {
     const scored = state.charWbScorer.predict(cleanText);
     tacticProbs = scored.tacticProbs;
-    binaryScamProb = scored.binaryScamProb;
+    binaryScamProb = scored.scamScore;
+    engineLabel = "TF-IDF";
     if (engine === "onnx_int8") {
-      engineUsed = "hybrid_char_wb (ONNX fallback)";
+      engineUsed = "hybrid_char_wb (ONNX loading)";
+      engineLabel = "TF-IDF fallback";
     }
   } else {
     engineUsed = "rules_only";
   }
 
+  const tRule0 = performance.now();
   const ruleResult = evaluateRules(cleanText);
   const decision = fuseDecision(tacticProbs, {
     text: cleanText,
     ruleResult,
     binaryScamProb,
   });
+  const totalMs = inferenceMs !== null ? inferenceMs + (performance.now() - tRule0) : performance.now() - t0;
 
   return {
     decision,
-    latencyMs: performance.now() - t0,
+    latencyMs: totalMs,
     engineUsed,
+    engineLabel,
   };
 }
 
 // =========================================================================
 // Tab 1: SMS / WhatsApp Checker
 // =========================================================================
+function updateEngineToggleUi(engine) {
+  state.smsEngine = engine;
+  const tfidfBtn = document.getElementById("engine-toggle-tfidf");
+  const onnxBtn = document.getElementById("engine-toggle-onnx");
+  const engineSelect = document.getElementById("sms-engine-select");
+
+  const isOnnx = engine === "onnx_int8";
+  const isTfidf = engine === "hybrid_char_wb";
+  tfidfBtn.classList.toggle("active", isTfidf);
+  tfidfBtn.setAttribute("aria-pressed", String(isTfidf));
+  onnxBtn.classList.toggle("active", isOnnx);
+  onnxBtn.setAttribute("aria-pressed", String(isOnnx));
+  engineSelect.value = engine;
+}
+
+function updateScorerStatusBadge() {
+  const badge = document.getElementById("scorer-status-badge");
+  if (state.smsEngine === "onnx_int8" && state.onnxClassifier.isReady) {
+    badge.className = "badge badge-ok";
+    badge.textContent = state.onnxClassifier.cachedFromIdb
+      ? "BanglaBERT INT8 ONNX Active (IndexedDB Cache)"
+      : "BanglaBERT INT8 ONNX Active (WASM)";
+  } else if (state.smsEngine === "onnx_int8") {
+    badge.className = "badge badge-warn";
+    badge.textContent = "Loading BanglaBERT INT8 ONNX...";
+  } else if (state.smsEngine === "rules_only") {
+    badge.className = "badge badge-neutral";
+    badge.textContent = "Rules-Only Mode (rules.js + fusion.js)";
+  } else if (state.charWbScorer) {
+    badge.className = "badge badge-ok";
+    badge.textContent = `Fast Local TF-IDF Ready (${state.charWbScorer.idf.length} char_wb + Rules)`;
+  } else {
+    badge.className = "badge badge-warn";
+    badge.textContent = "Rules-Only Fallback (char_wb_logreg.json missing)";
+  }
+}
+
+async function ensureOnnxLoaded({ modelBytes = null, modelUrl = null } = {}) {
+  const progressPanel = document.getElementById("onnx-progress-panel");
+  const progressLabel = document.getElementById("onnx-progress-label");
+  const progressPct = document.getElementById("onnx-progress-pct");
+  const progressFill = document.getElementById("onnx-progress-fill");
+  const statusEl = document.getElementById("onnx-load-status");
+  const urlInput = document.getElementById("onnx-url-input");
+
+  const resolvedUrl = modelUrl || urlInput.value.trim() || DEFAULT_HF_ONNX_MODEL_URL;
+
+  progressPanel.hidden = false;
+  progressPanel.classList.remove("error");
+
+  const onProgress = ({ stage, loaded, total, pct, cached }) => {
+    const pctClamped = Math.max(0, Math.min(100, Number(pct || 0)));
+    const loadedMb = (Number(loaded || 0) / (1024 * 1024)).toFixed(1);
+    const totalMb = (Number(total || 0) / (1024 * 1024)).toFixed(1);
+
+    progressFill.style.width = `${pctClamped.toFixed(1)}%`;
+    progressPct.textContent = `${pctClamped.toFixed(0)}%`;
+
+    if (stage === "init") {
+      progressLabel.textContent = "Initializing ONNX Runtime Web WASM & BanglaBERT WordPiece tokenizer...";
+    } else if (stage === "cache_hit") {
+      progressLabel.textContent = `Restoring BanglaBERT INT8 ONNX from IndexedDB cache (${totalMb} MB)...`;
+    } else if (stage === "downloading") {
+      progressLabel.textContent = `Downloading BanglaBERT INT8 ONNX from Hugging Face Hub... ${loadedMb} / ${totalMb} MB`;
+    } else if (stage === "caching") {
+      progressLabel.textContent = `Saving ${totalMb} MB model to IndexedDB for instant offline reuse...`;
+    } else if (stage === "compiling") {
+      progressLabel.textContent = cached
+        ? `Compiling WASM inference session from IndexedDB cache (${totalMb} MB)...`
+        : `Compiling ONNX Runtime Web WASM session (${totalMb} MB)...`;
+    }
+  };
+
+  try {
+    updateScorerStatusBadge();
+    const label = await state.onnxClassifier.load({
+      modelBytes,
+      modelUrl: modelBytes ? null : resolvedUrl,
+      onProgress,
+    });
+    progressFill.style.width = "100%";
+    progressPct.textContent = "100%";
+    progressLabel.textContent = `Ready — ${label}`;
+    statusEl.textContent = `ONNX WASM status: Ready (${label})`;
+    updateScorerStatusBadge();
+    return true;
+  } catch (err) {
+    progressPanel.classList.add("error");
+    progressLabel.textContent = `ONNX load error: ${err.message}`;
+    progressPct.textContent = "Error";
+    statusEl.textContent = `ONNX WASM load failed: ${err.message}`;
+    return false;
+  }
+}
+
 async function analyzeSmsInput() {
+  const seq = ++state.smsAnalyzeSeq;
   const inputEl = document.getElementById("sms-input");
-  const engineEl = document.getElementById("sms-engine-select");
-  const { decision, latencyMs } = await scoreTextLocally(inputEl.value, engineEl.value);
+  const { decision, latencyMs, engineLabel } = await scoreTextLocally(
+    inputEl.value,
+    state.smsEngine
+  );
+  if (seq !== state.smsAnalyzeSeq) {
+    return;
+  }
 
   updateAlertPill(
     document.getElementById("sms-alert-pill"),
     document.getElementById("sms-alert-level"),
     decision.alert_level
   );
-  document.getElementById("sms-latency-badge").textContent = `${latencyMs.toFixed(2)} ms`;
+  document.getElementById("sms-latency-badge").textContent = `${latencyMs.toFixed(2)} ms (${engineLabel})`;
   document.getElementById("sms-neural-score").textContent = `${(decision.neural_score * 100).toFixed(1)}%`;
   document.getElementById("sms-escalation-reason").textContent = decision.escalation_reason;
 
-  const matchedRules = decision.rule_result.matched_rules || [];
-  document.getElementById("sms-rule-status").textContent =
-    matchedRules.length > 0 ? matchedRules.join(", ") : "0 Triggered";
+  renderRuleChips(document.getElementById("sms-rule-status"), decision.rule_result.matched_rules);
 
   renderTacticBars(document.getElementById("sms-tactics-list"), decision);
   highlightTextWithSpans(
@@ -301,6 +434,25 @@ function setupSmsTab() {
   const analyzeBtn = document.getElementById("sms-analyze-btn");
   const clearBtn = document.getElementById("sms-clear-btn");
   const engineSelect = document.getElementById("sms-engine-select");
+  const tfidfBtn = document.getElementById("engine-toggle-tfidf");
+  const onnxBtn = document.getElementById("engine-toggle-onnx");
+
+  async function selectSmsEngine(targetEngine) {
+    updateEngineToggleUi(targetEngine);
+    updateScorerStatusBadge();
+    if (targetEngine === "onnx_int8" && !state.onnxClassifier.isReady) {
+      const ok = await ensureOnnxLoaded();
+      if (!ok) {
+        updateEngineToggleUi("hybrid_char_wb");
+        updateScorerStatusBadge();
+      }
+    }
+    await analyzeSmsInput();
+  }
+
+  tfidfBtn.addEventListener("click", () => void selectSmsEngine("hybrid_char_wb"));
+  onnxBtn.addEventListener("click", () => void selectSmsEngine("onnx_int8"));
+  engineSelect.addEventListener("change", () => void selectSmsEngine(engineSelect.value));
 
   document.querySelectorAll("#panel-sms .preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -313,45 +465,42 @@ function setupSmsTab() {
   });
 
   analyzeBtn.addEventListener("click", () => void analyzeSmsInput());
-  engineSelect.addEventListener("change", () => void analyzeSmsInput());
-  inputEl.addEventListener("input", () => void analyzeSmsInput());
+  inputEl.addEventListener("input", () => {
+    if (state.smsEngine === "onnx_int8" && state.onnxClassifier.isReady) {
+      clearTimeout(state.smsDebounceTimer);
+      state.smsDebounceTimer = setTimeout(() => void analyzeSmsInput(), 90);
+    } else {
+      void analyzeSmsInput();
+    }
+  });
   clearBtn.addEventListener("click", () => {
     inputEl.value = "";
     void analyzeSmsInput();
   });
 
-  // Optional browser ONNX loader handlers
+  // Hosted HF Hub / Local ONNX file override handlers
   const fileInput = document.getElementById("onnx-file-input");
   const urlInput = document.getElementById("onnx-url-input");
   const urlBtn = document.getElementById("onnx-load-url-btn");
-  const statusEl = document.getElementById("onnx-load-status");
 
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
     if (!file) return;
-    statusEl.textContent = `Loading ${file.name} into ONNX Runtime Web WASM...`;
-    try {
-      const buf = await file.arrayBuffer();
-      const label = await state.onnxClassifier.load({ modelBytes: new Uint8Array(buf) });
-      statusEl.textContent = `ONNX WASM status: Ready (${label})`;
-      engineSelect.value = "onnx_int8";
-      void analyzeSmsInput();
-    } catch (err) {
-      statusEl.textContent = `ONNX WASM load failed: ${err.message}`;
+    updateEngineToggleUi("onnx_int8");
+    const buf = await file.arrayBuffer();
+    const ok = await ensureOnnxLoaded({ modelBytes: new Uint8Array(buf) });
+    if (ok) {
+      await analyzeSmsInput();
     }
   });
 
   urlBtn.addEventListener("click", async () => {
     const url = urlInput.value.trim();
     if (!url) return;
-    statusEl.textContent = "Fetching & caching ONNX model in browser WASM...";
-    try {
-      const label = await state.onnxClassifier.load({ modelUrl: url });
-      statusEl.textContent = `ONNX WASM status: Ready (${label})`;
-      engineSelect.value = "onnx_int8";
-      void analyzeSmsInput();
-    } catch (err) {
-      statusEl.textContent = `ONNX WASM load failed: ${err.message}`;
+    updateEngineToggleUi("onnx_int8");
+    const ok = await ensureOnnxLoaded({ modelUrl: url });
+    if (ok) {
+      await analyzeSmsInput();
     }
   });
 }
@@ -550,8 +699,14 @@ function renderAsrTracesSection() {
   }
 
   const modelNames = Object.keys(asrData.asr_models);
-  // Prefer offline reference first so clean vs speakerphone traces are side-by-side by default.
-  modelNames.sort((a, b) => (a.includes("tugstugi") ? -1 : b.includes("tugstugi") ? 1 : a.localeCompare(b)));
+  // Explicit Tab 2 dropdown order: tugstugi offline reference first, 8-bit ONNX Whisper second.
+  const asrPriority = (id) =>
+    id === "bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium"
+      ? 0
+      : id === "shamim1122/whisper-small-bangla-onnx"
+        ? 1
+        : 2;
+  modelNames.sort((a, b) => asrPriority(a) - asrPriority(b) || a.localeCompare(b));
 
   for (const name of modelNames) {
     const opt = document.createElement("option");
@@ -559,6 +714,7 @@ function renderAsrTracesSection() {
     opt.textContent = name;
     selectEl.appendChild(opt);
   }
+  selectEl.selectedIndex = 0;
 
   function renderSelectedModelTraces() {
     const modelId = selectEl.value;
@@ -655,7 +811,11 @@ function renderAsrTracesSection() {
 // Tab 3: Live Mic (Speakerphone Simulator)
 // =========================================================================
 async function evaluateMicTranscript(text) {
-  const { decision, latencyMs } = await scoreTextLocally(text, "hybrid_char_wb");
+  const micEngine =
+    state.smsEngine === "onnx_int8" && state.onnxClassifier.isReady
+      ? "onnx_int8"
+      : "hybrid_char_wb";
+  const { decision, latencyMs, engineLabel } = await scoreTextLocally(text, micEngine);
   updateAlertPill(
     document.getElementById("mic-alert-pill"),
     document.getElementById("mic-alert-level"),
@@ -664,12 +824,10 @@ async function evaluateMicTranscript(text) {
   if (!text.trim()) {
     document.getElementById("mic-alert-level").textContent = "Green — Listening Safe";
   }
-  document.getElementById("mic-latency-badge").textContent = `${latencyMs.toFixed(2)} ms`;
+  document.getElementById("mic-latency-badge").textContent = `${latencyMs.toFixed(2)} ms (${engineLabel})`;
   document.getElementById("mic-neural-score").textContent = `${(decision.neural_score * 100).toFixed(1)}%`;
   document.getElementById("mic-escalation-reason").textContent = decision.escalation_reason;
-  const rules = decision.rule_result.matched_rules || [];
-  document.getElementById("mic-rule-status").textContent =
-    rules.length > 0 ? rules.join(", ") : "0 Triggered";
+  renderRuleChips(document.getElementById("mic-rule-status"), decision.rule_result.matched_rules);
   renderTacticBars(document.getElementById("mic-tactics-list"), decision);
   highlightTextWithSpans(
     document.getElementById("mic-highlighted-text"),
@@ -1206,15 +1364,11 @@ async function init() {
     fetchJsonSafe("./results/asr_pipeline_eval.json"),
   ]);
 
-  const badge = document.getElementById("scorer-status-badge");
   if (charWbArtifact) {
     state.charWbScorer = new CharWbLinearScorer(charWbArtifact);
-    badge.className = "badge badge-ok";
-    badge.textContent = `Local Hybrid Core Ready (${charWbArtifact.vocab_size} char_wb features + Rules)`;
-  } else {
-    badge.className = "badge badge-warn";
-    badge.textContent = "Rules-Only Fallback (char_wb_logreg.json missing)";
   }
+  updateEngineToggleUi("hybrid_char_wb");
+  updateScorerStatusBadge();
 
   state.demoClips = Array.isArray(demoManifest) ? demoManifest : [];
   state.results.baselines = baselines;

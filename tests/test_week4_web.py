@@ -143,9 +143,19 @@ process.stdout.write(JSON.stringify(out));
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is required for JS parity tests")
 def test_js_char_wb_scorer_matches_sklearn() -> None:
     train_records = load_and_validate_jsonl("data/processed/train.jsonl")
-    texts = [extract_record_text(rec, view="combined", banglish_norm="raw") for rec in train_records]
-    y_bin = np.asarray([rec.label for rec in train_records], dtype=np.int64)
-    y_tactics = encode_multilabel_tactics(train_records)
+    base_tactics = encode_multilabel_tactics(train_records)
+    texts: list[str] = []
+    bin_labels: list[int] = []
+    tactic_rows: list[np.ndarray] = []
+    for idx, rec in enumerate(train_records):
+        for view_name in ("bangla_only", "banglish_only"):
+            text_val = extract_record_text(rec, view=view_name, banglish_norm="raw")
+            if text_val.strip():
+                texts.append(text_val)
+                bin_labels.append(rec.label)
+                tactic_rows.append(base_tactics[idx])
+    y_bin = np.asarray(bin_labels, dtype=np.int64)
+    y_tactics = np.vstack(tactic_rows)
 
     vec = TfidfVectorizer(
         analyzer="char_wb",
@@ -163,6 +173,8 @@ def test_js_char_wb_scorer_matches_sklearn() -> None:
 
     probes = [
         "বিকাশ কাস্টমার কেয়ার ০১৭১২৩৪৫৬৭৮ থেকে বলছি, আপনার একাউন্ট সাসপেন্ড হবে—পিন কোডটা বলুন।",
+        "ভাই ভুল করে আপনার নাম্বারে ২০০০ টাকা পাঠানো হয়েছে দয়া করে নাম্বারে ফেরত পাঠিয়ে দিন",
+        "আম্মু বাজারের জন্য বিকাশে পাঁচশো টাকা পাঠিয়েছি",
         "পিন্টু ভাই শপিং এর পর ভাগের ৪৫০ টাকা আমার বিকাশ ০১৭৫৫৬৬৭৭৮৮ তে দিও।",
         "Nagad helpline officer bolchi, verification code ta pathan please.",
         "Amader mess er bua ar internet bill bKash kore dis.",
@@ -173,12 +185,16 @@ def test_js_char_wb_scorer_matches_sklearn() -> None:
     py_tac_probs = tac_clf.predict_proba(x_probe)
 
     js_script = """
-import { CharWbLinearScorer } from './web/fusion.js';
+import { CharWbLinearScorer, fuseDecision } from './web/fusion.js';
 import fs from 'node:fs';
 const artifact = JSON.parse(fs.readFileSync('./web/assets/char_wb_logreg.json', 'utf8'));
 const scorer = new CharWbLinearScorer(artifact);
 const probes = JSON.parse(fs.readFileSync(0, 'utf8'));
-process.stdout.write(JSON.stringify(probes.map(t => scorer.predict(t))));
+process.stdout.write(JSON.stringify(probes.map(t => {
+  const s = scorer.predict(t);
+  const dec = fuseDecision(s.tacticProbs, { text: t, binaryScamProb: s.scamScore });
+  return { ...s, dec };
+})));
 """
     proc = subprocess.run(
         ["node", "--input-type=module", "-e", js_script],
@@ -193,6 +209,17 @@ process.stdout.write(JSON.stringify(probes.map(t => scorer.predict(t))));
         assert abs(js_pred["binaryScamProb"] - float(py_bin_probs[idx])) < 1e-4
         for t_idx, tactic in enumerate(ALLOWED_TACTICS):
             assert abs(js_pred["tacticProbs"][tactic] - float(py_tac_probs[idx, t_idx])) < 1e-4
+
+    # Verify non-OTP single-script Bangla wrong-number refund speech flags as a scam alert,
+    # while benign family transfer speech remains Green.
+    refund_dec = js_preds[1]["dec"]
+    assert refund_dec["is_scam_alert"] is True
+    assert refund_dec["alert_level"] in ("Yellow", "Red")
+    assert "wrong_number_refund" in refund_dec["active_tactics"]
+
+    benign_dec = js_preds[2]["dec"]
+    assert benign_dec["alert_level"] == "Green"
+    assert benign_dec["is_scam_alert"] is False
 
 
 def test_app_js_dom_ids_and_relative_fetches_match_html_and_files() -> None:
@@ -213,4 +240,72 @@ def test_app_js_dom_ids_and_relative_fetches_match_html_and_files() -> None:
         target = Path("web") / rel.removeprefix("./")
         assert target.exists(), f"Missing JSON fetched by web/app.js: {target}"
         json.loads(target.read_text(encoding="utf-8"))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is required for JS tokenizer tests")
+def test_js_bert_wordpiece_tokenizer_bangla_and_banglish() -> None:
+    mini_vocab = {
+        "[PAD]": 0,
+        "[UNK]": 1,
+        "[CLS]": 2,
+        "[SEP]": 3,
+        "[MASK]": 4,
+        "বিকাশ": 10,
+        "কেয়ার": 11,
+        "থেকে": 12,
+        "পিন": 13,
+        "##টা": 14,
+        "বল": 15,
+        "##ন": 16,
+        "।": 17,
+        "b": 18,
+        "##Kash": 19,
+    }
+    tokenizer_json = {
+        "normalizer": {"type": "BertNormalizer", "clean_text": True, "lowercase": False},
+        "model": {
+            "type": "WordPiece",
+            "unk_token": "[UNK]",
+            "continuing_subword_prefix": "##",
+            "max_input_chars_per_word": 100,
+            "vocab": mini_vocab,
+        },
+    }
+    id_to_tok = {v: k for k, v in mini_vocab.items()}
+    vocab_txt = "\n".join(id_to_tok.get(i, f"[unused{i}]") for i in range(max(id_to_tok) + 1))
+
+    js_script = """
+import { BertWordPieceTokenizer, DEFAULT_HF_ONNX_MODEL_URL } from './web/fusion.js';
+import fs from 'node:fs';
+const cfg = JSON.parse(fs.readFileSync(0, 'utf8'));
+const tokJson = BertWordPieceTokenizer.fromTokenizerJson(cfg.tokenizer_json);
+const tokTxt = BertWordPieceTokenizer.fromVocabTxt(cfg.vocab_txt);
+// Includes precomposed U+09DF ('য়') inside 'কেয়ার' which must NFC-normalize to match 'কেয়ার' (id 11)
+const encJson = tokJson.encode('বিকাশ কেয়ার থেকে পিনটা বলন। bKash', 128);
+const encTxt = tokTxt.encode('বিকাশ কেয়ার থেকে পিনটা বলন। bKash', 128);
+const encTrunc = tokJson.encode('বিকাশ কেয়ার থেকে পিনটা বলন। bKash', 5);
+process.stdout.write(JSON.stringify({
+  defaultUrl: DEFAULT_HF_ONNX_MODEL_URL,
+  encJson,
+  encTxt,
+  encTrunc,
+}));
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", js_script],
+        input=json.dumps({"tokenizer_json": tokenizer_json, "vocab_txt": vocab_txt}, ensure_ascii=False),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    res = json.loads(proc.stdout)
+    assert res["defaultUrl"] == (
+        "https://huggingface.co/brintodas/shieldcall-banglabert-int8-onnx/resolve/main/model_int8.onnx"
+    )
+    expected_ids = [2, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 3]
+    assert res["encJson"]["inputIds"] == expected_ids
+    assert res["encTxt"]["inputIds"] == expected_ids
+    assert res["encJson"]["attentionMask"] == [1] * len(expected_ids)
+    assert res["encTrunc"]["inputIds"] == [2, 10, 11, 12, 3]
+
 

@@ -69,6 +69,27 @@
             <span id="scorer-status-badge" class="badge badge-neutral">Loading local scorer...</span>
           </div>
 
+          <div class="engine-toggle-bar" role="group" aria-label="Primary Detection Engine">
+            <button type="button" id="engine-toggle-tfidf" class="engine-toggle-btn active" aria-pressed="true">
+              <span class="engine-toggle-title">Fast Local TF-IDF (~1.5 ms)</span>
+              <span class="engine-toggle-sub">Offline char_wb + Rule Fusion</span>
+            </button>
+            <button type="button" id="engine-toggle-onnx" class="engine-toggle-btn" aria-pressed="false">
+              <span class="engine-toggle-title">Fine-Tuned BanglaBERT INT8 ONNX</span>
+              <span class="engine-toggle-sub">177.7 MB · Hugging Face Hub · Cached in IndexedDB</span>
+            </button>
+          </div>
+
+          <div id="onnx-progress-panel" class="onnx-progress-panel" hidden>
+            <div class="onnx-progress-head">
+              <span id="onnx-progress-label" class="small">Preparing Fine-Tuned BanglaBERT INT8 ONNX...</span>
+              <strong id="onnx-progress-pct" class="small">0%</strong>
+            </div>
+            <div class="onnx-progress-track">
+              <div id="onnx-progress-fill" class="onnx-progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
           <div class="preset-bar" aria-label="Example Messages">
             <span class="preset-label">Quick Examples:</span>
             <button type="button" class="preset-btn preset-scam" data-preset="otp_impersonation">Scam: bKash Support + OTP</button>
@@ -91,9 +112,9 @@
             <div class="engine-select-wrap">
               <label for="sms-engine-select">Detection Engine:</label>
               <select id="sms-engine-select" class="select-input">
-                <option value="hybrid_char_wb" selected>Hybrid Core (char_wb + Rules + Fusion)</option>
+                <option value="hybrid_char_wb" selected>Fast Local TF-IDF (~1.5 ms, char_wb + Rules)</option>
+                <option value="onnx_int8">Fine-Tuned BanglaBERT INT8 ONNX (177.7 MB WASM)</option>
                 <option value="rules_only">Deterministic Rules Only (rules.js + fusion.js)</option>
-                <option value="onnx_int8">Optional Browser INT8 ONNX (model_int8.onnx)</option>
               </select>
             </div>
             <div class="action-buttons">
@@ -103,12 +124,12 @@
           </div>
 
           <details id="onnx-loader-box" class="onnx-details">
-            <summary>Optional: Load Fine-Tuned BanglaBERT INT8 ONNX in Browser (177.7 MB, WASM)</summary>
+            <summary>Hugging Face Hub / Local BanglaBERT INT8 ONNX Source (177.7 MB, WASM)</summary>
             <div class="onnx-loader-body">
               <p class="muted small">
-                By default, ShieldCall BD runs our trained <code>char_wb</code> + Rule Fusion core (&lt; 2 ms, zero 178 MB download)
-                which matched BanglaBERT INT8 at <strong>100% held-out scam recall / 0% FPR</strong>. To run the neural transformer directly in browser WASM via
-                <code>onnxruntime-web</code> + <code>@huggingface/transformers</code>, select your exported <code>model_int8.onnx</code> or provide a HF Hub URL:
+                Hosted model &amp; tokenizer (<code>tokenizer.json</code> / <code>vocab.txt</code> fallback) stream directly from
+                <code>brintodas/shieldcall-banglabert-int8-onnx</code> and cache in browser IndexedDB for instant repeat runs.
+                You can also override with a local <code>model_int8.onnx</code> file or custom mirror URL:
               </p>
               <div class="onnx-inputs">
                 <label class="file-label">
@@ -116,11 +137,17 @@
                   <input type="file" id="onnx-file-input" accept=".onnx" />
                 </label>
                 <div class="url-load-row">
-                  <input type="url" id="onnx-url-input" class="text-input" placeholder="https://huggingface.co/.../resolve/main/model_int8.onnx" />
+                  <input
+                    type="url"
+                    id="onnx-url-input"
+                    class="text-input"
+                    value="https://huggingface.co/brintodas/shieldcall-banglabert-int8-onnx/resolve/main/model_int8.onnx"
+                    placeholder="https://huggingface.co/brintodas/shieldcall-banglabert-int8-onnx/resolve/main/model_int8.onnx"
+                  />
                   <button type="button" id="onnx-load-url-btn" class="btn btn-secondary btn-sm">Load URL</button>
                 </div>
               </div>
-              <p id="onnx-load-status" class="small muted">ONNX WASM status: Not loaded (using lightweight local scorer).</p>
+              <p id="onnx-load-status" class="small muted">Hosted source ready: brintodas/shieldcall-banglabert-int8-onnx (lazy-loaded on toggle).</p>
             </div>
           </details>
         </div>
@@ -145,7 +172,9 @@
             </div>
             <div class="stat-box">
               <span class="stat-label">Deterministic Rules</span>
-              <strong id="sms-rule-status" class="stat-value">0 Triggered</strong>
+              <div id="sms-rule-status" class="rule-chips">
+                <span class="rule-chip rule-chip-none">0 Triggered</span>
+              </div>
             </div>
           </div>
 
@@ -233,7 +262,7 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h2>Live Mic — Speakerphone Scam Detector (<code>bn-BD</code>)</h2>
+              <h2>Live Mic — Speakerphone Scam Detector <span class="nowrap">(<code>bn-BD</code>)</span></h2>
               <p class="muted">Uses your browser's built-in Web Speech API (zero 290 MB model download) and evaluates rolling Bangla speech locally.</p>
             </div>
             <span id="mic-support-badge" class="badge badge-neutral">Checking Web Speech API...</span>
@@ -292,7 +321,9 @@
             </div>
             <div class="stat-box">
               <span class="stat-label">Detected Rules</span>
-              <strong id="mic-rule-status" class="stat-value">0 Triggered</strong>
+              <div id="mic-rule-status" class="rule-chips">
+                <span class="rule-chip rule-chip-none">0 Triggered</span>
+              </div>
             </div>
           </div>
 

@@ -730,3 +730,95 @@ git add .
 git commit -m "Build Week 4 static web demo, unified ONNX/ASR benchmarks, parity tests, and README"
 git push origin main
 ```
+
+
+---
+
+## Entry 14 — 2026-12-05: Live Browser Hugging Face `BanglaBERT` INT8 ONNX Inference, IndexedDB Cache & 3 UI Polish Fixes
+
+### 1. Hosted Hugging Face Hub Repository Inspected
+- **Repo:** `https://huggingface.co/brintodas/shieldcall-banglabert-int8-onnx/resolve/main/`
+- **Verified Files & CORS Headers:**
+  - `model_int8.onnx` (`186,312,681` bytes = `177.68 MB`, `Access-Control-Allow-Origin: *`, `Content-Length` exposed).
+  - `tokenizer.json` (`BertNormalizer` with `clean_text=True, lowercase=False`, `BertPreTokenizer`, `WordPiece` `32,000`-token vocab, `[PAD]=0, [UNK]=1, [CLS]=2, [SEP]=3`). Note: `config.json` is not present in the HF repo, making a dedicated pure-JS BERT WordPiece tokenizer cleaner and lighter than loading `@huggingface/transformers`.
+  - **Bangla Unicode Detail Verified:** Training normalized input via `unicodedata.normalize("NFC")`. Because Bengali nukta forms (`য়` `U+09DF`) canonically decompose under NFC to `য়` (`U+09AF U+09BC`, e.g., `vocab["কেয়ার"] = 9173`), JS must call `.normalize("NFC")` before WordPiece lookup.
+
+---
+
+### 2. Files Modified
+| Path | Summary of Changes |
+| :--- | :--- |
+| `web/fusion.js` | Pre-configured `DEFAULT_HF_ONNX_BASE_URL` / `DEFAULT_HF_ONNX_MODEL_URL` pointing to `brintodas/shieldcall-banglabert-int8-onnx`; implemented pure-JS `BertWordPieceTokenizer` (supporting both `tokenizer.json` primary and `vocab.txt` fallback with NFC normalization & BERT punctuation splitting); added IndexedDB persistence (`shieldcall_onnx_cache_v1`) + streaming `fetchBytesWithProgress()`; configured `ort.env.wasm.wasmPaths` (`onnxruntime-web@1.20.1`) + `numThreads = 1` + warmup pass + timed `{ tacticProbs, inferenceMs }` return. |
+| `web/index.html` | Added prominent top engine toggle (`#engine-toggle-tfidf`: **Fast Local TF-IDF (~1.5 ms)** vs. `#engine-toggle-onnx`: **Fine-Tuned BanglaBERT INT8 ONNX**) and live `#onnx-progress-panel`; pre-populated `#onnx-url-input` with the hosted HF URL; replaced `#sms-rule-status` / `#mic-rule-status` text with wrapping `.rule-chips` containers; wrapped Tab 3 `(bn-BD)` heading token in `<span class="nowrap">`. |
+| `web/styles.css` | Styled `.engine-toggle-bar`, `.engine-toggle-btn`, `.onnx-progress-panel`, `.rule-chips`/`.rule-chip` (widening the 3rd stat column to `1.35fr` so `non_official_helpline` never clips), and `.nowrap { white-space: nowrap; }`. |
+| `web/app.js` | Wired engine toggle + sync + `ensureOnnxLoaded()` progress UI + debounced/sequence-guarded live ONNX inference displaying actual `ms (ONNX WASM)` / `ms (TF-IDF)` latency; added `renderRuleChips()`; ordered Tab 2 `#asr-trace-model-select` explicitly (`bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium` first, `shamim1122/whisper-small-bangla-onnx` second). |
+| `tests/test_week4_web.py` | Added `test_js_bert_wordpiece_tokenizer_bangla_and_banglish()` verifying NFC normalization (`কেয়ার -> কেয়ার`), `[CLS]`/`[SEP]` framing, WordPiece `##` subwords, truncation, and `vocab.txt` fallback in Node.js. |
+
+---
+
+### 3. Automated Tests (`pytest`)
+```bash
+node --check web/app.js web/rules.js web/fusion.js
+# Exit code 0
+
+python3 -m pytest -q
+# 107 passed in 9.33s
+```
+
+---
+
+### 4. Live Chrome Verification of Hugging Face ONNX Download, IndexedDB Cache & Inference
+- **First Load (Hugging Face Hub Stream):**
+  - Clicking **Fine-Tuned BanglaBERT INT8 ONNX** streamed `177.7 MB` (`model_int8.onnx`) + `tokenizer.json` directly from `https://huggingface.co/brintodas/shieldcall-banglabert-int8-onnx/resolve/main/` with live progress (`57%`, `101.5 / 177.7 MB` $\rightarrow$ `100%`), saved to IndexedDB, and compiled WASM cleanly.
+  - **`Scam: bKash Support + OTP`:** **Red** (`69.8%`, `rule_plus_neural_red`, `174.90 ms (ONNX WASM)`), chips `otp_pin_request` + `non_official_helpline` rendered cleanly without clipping.
+  - **`Scam: Deceptive Warning + Code`:** **Red** (`63.3%`, `rule_plus_neural_red`, `1277.60 ms (ONNX WASM)`).
+  - **Custom Typed Bangla Scam (`"নগদ হেড অফিস থেকে বলছি, জরুরি ভেরিফিকেশনের জন্য আপনার ৪ সংখ্যার পিন কোডটা এখনই বলেন।"`):** **Red** (`79.0%`, `755.80 ms (ONNX WASM)`).
+  - **`Benign: Family Dinner Split`:** **Green** (`22.1%`, `benign_green`, `0 Triggered` chip, `1128.70 ms (ONNX WASM)`).
+- **Repeat Load (IndexedDB Cache Hit):**
+  - Reloading `http://localhost:8765/` and clicking `#engine-toggle-onnx` restored the `177.7 MB` session in ~3 seconds with **zero Hugging Face network requests** (`BanglaBERT INT8 ONNX Active (IndexedDB Cache)`), confirming `0` console errors, `0` warnings, and `19/19` successful requests (`200`/`304`/`206`).
+- **UI Polish Checks Verified:**
+  - Tab 1 `DETERMINISTIC RULES` chips wrap cleanly without clipping.
+  - Tab 2 `ASR Model` defaults to `bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium` (1st) and `shamim1122/whisper-small-bangla-onnx` (2nd).
+  - Tab 3 `(bn-BD)` stays unbroken via `.nowrap`.
+
+
+---
+
+## Entry 15 — 2026-12-05: Fix Single-Script Live Speech Calibration & `scamScore` Propagation
+
+### 1. Bug & Root Causes (From Live Mic Screenshot)
+- **Observed Symptom:** Speaking `"ভাই ভুল করে আপনার নাম্বারে ২০০০ টাকা পাঠানো হয়েছে দয়া করে নাম্বারে ফেরত পাঠিয়ে দিন"` in Tab 3 (`Live Mic`) showed `Wrong-Number Refund = 48.9%`, `CLASSIFIER RISK SCORE = 44.3%`, and **`Green — Safe / No Scam Signals`**.
+- **Root Causes:**
+  1. **Score Mismatch in `web/app.js`:** `scoreTextLocally()` passed `scored.binaryScamProb` (`44.3%`) instead of `scored.scamScore` (`Math.max(binaryProb, maxTactic)` = `48.9%`), causing the risk gauge to disagree with `src/baselines.py` (`scam_score = max(bin_prob, max(tactic_probs))`).
+  2. **Paired-View L2 Dilution in `src/build_web_assets.py`:** `export_char_wb_logreg_json()` trained `web/assets/char_wb_logreg.json` on `view="combined"` (`text_bn + " | " + text_banglish`), where every row contained both Bangla script and Banglish. L2-normalized TF-IDF split weights across both scripts, so single-script Bangla speech from Web Speech API only activated half of the learned n-gram features (`48.9%`, `1.1%` below the `50%` `Yellow` threshold).
+  3. **Live Mic Engine Sync:** `evaluateMicTranscript()` hardcoded `"hybrid_char_wb"` instead of respecting the loaded `BanglaBERT INT8 ONNX` session when active.
+
+---
+
+### 2. Fixes Applied
+- [build_web_assets.py](file:///Users/brintodas/Downloads/SheildCall%20BD/src/build_web_assets.py): Updated `export_char_wb_logreg_json()` to train strictly on single-script `("bangla_only", "banglish_only")` views of `data/processed/train.jsonl` (retaining `assert_zero_family_leakage` against `val` and `test`), setting `"view": "bangla_and_banglish_single_script"`. Rebuilt `web/assets/char_wb_logreg.json` via `python3 -m src.build_web_assets`.
+  - **Measured Score & Held-Out Verification:** On `test_heldout_families.jsonl`, single-script training achieves **`100.0%` recall (`160/160`) and `0.0%` benign FPR (`0/150`)** on both `bangla_only` and `banglish_only` views. On the exact screenshot utterance, `Wrong-Number Refund` rises from `48.9%` (`Green`) to **`79.0%` (`Yellow`, `wrong_number_refund` active)** while benign family speech stays **`5.5%–13.9%` (`Green`)**.
+- [app.js](file:///Users/brintodas/Downloads/SheildCall%20BD/web/app.js): Updated `scoreTextLocally()` to pass `scored.scamScore` to `fuseDecision()`, and updated `evaluateMicTranscript()` to honor `state.smsEngine === "onnx_int8" && state.onnxClassifier.isReady` and display `(ONNX WASM)` / `(TF-IDF)` in `#mic-latency-badge`.
+- [test_week4_web.py](file:///Users/brintodas/Downloads/SheildCall%20BD/tests/test_week4_web.py): Updated `test_js_char_wb_scorer_matches_sklearn()` for single-script training views and asserted the screenshot wrong-number refund phrase flags (`is_scam_alert=True`, `"wrong_number_refund"` active) while benign family transfer speech remains `"Green"`.
+
+---
+
+### 3. Verification Output
+```bash
+python3 -m src.build_web_assets && node --check web/app.js web/rules.js web/fusion.js && python3 -m pytest -v
+# Built web assets in web: 5 result JSONs (...), 4 demo clips, char_wb vocab=10000 (train_rows=1070).
+# 107 passed in 9.10s
+```
+
+
+---
+
+## Entry 16 — 2026-12-05: Commit & Push Live Browser HF ONNX Inference, UI Polish & Mic Calibration Fix
+
+### Commands Executed
+```bash
+git status --short
+git add .
+git commit -m "Add live browser HF BanglaBERT INT8 ONNX inference, IndexedDB caching, UI polish, and single-script mic calibration"
+git push origin main
+```
