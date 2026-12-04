@@ -151,13 +151,29 @@ def compute_parity_metrics(
     }
 
 
-def _require_export_dependencies() -> tuple[Any, Any, Any, Any, Any, Any]:
-    """Import torch, transformers, and onnxruntime lazily with an actionable install message."""
+def collect_excluded_quant_nodes(node_names: Sequence[str]) -> list[str]:
+    """Return ONNX node names matching 'embeddings' or 'classifier' to keep in FP32."""
+    excluded: list[str] = []
+    seen: set[str] = set()
+    for name in node_names:
+        if not name:
+            continue
+        lowered = name.lower()
+        if ("embeddings" in lowered or "classifier" in lowered) and name not in seen:
+            excluded.append(name)
+            seen.add(name)
+    return excluded
+
+
+def _require_export_dependencies() -> tuple[Any, Any, Any, Any, Any, Any, Any, Any]:
+    """Import onnx, torch, transformers, and onnxruntime lazily with an actionable install message."""
     try:
+        import onnx
         import onnxruntime as ort
         import torch
         import torch.nn as nn
         from onnxruntime.quantization import QuantType, quantize_dynamic
+        from onnxruntime.quantization.shape_inference import quant_pre_process
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
     except ImportError as exc:
         raise RuntimeError(
@@ -165,11 +181,13 @@ def _require_export_dependencies() -> tuple[Any, Any, Any, Any, Any, Any]:
             "Install with: pip install torch transformers onnx onnxruntime"
         ) from exc
     return (
+        onnx,
         torch,
         nn,
         ort,
         QuantType,
         quantize_dynamic,
+        quant_pre_process,
         (AutoModelForSequenceClassification, AutoTokenizer),
     )
 
@@ -323,7 +341,9 @@ def export_banglabert_to_onnx(
     )
     resolved_model = model_name or selection["selected_model"]
 
-    torch, nn, ort, QuantType, quantize_dynamic, hf_objs = _require_export_dependencies()
+    onnx, torch, nn, ort, QuantType, quantize_dynamic, quant_pre_process, hf_objs = (
+        _require_export_dependencies()
+    )
     AutoModelForSequenceClassification, AutoTokenizer = hf_objs
 
     ckpt_slug = f"{resolved_model.replace('/', '_')}__{view}__{banglish_norm}"
@@ -358,7 +378,10 @@ def export_banglabert_to_onnx(
         )
 
     tokenizer = AutoTokenizer.from_pretrained(str(resolved_ckpt))
-    pt_model = AutoModelForSequenceClassification.from_pretrained(str(resolved_ckpt))
+    pt_model = AutoModelForSequenceClassification.from_pretrained(
+        str(resolved_ckpt),
+        attn_implementation="eager",
+    )
     pt_model.cpu()
     pt_model.eval()
 
@@ -407,11 +430,32 @@ def export_banglabert_to_onnx(
             **export_kwargs,
         )
 
-    quantize_dynamic(
-        model_input=str(fp32_path),
-        model_output=str(int8_path),
-        weight_type=QuantType.QInt8,
+    prepped_path = onnx_out_dir / "model_fp32_prepped.onnx"
+    try:
+        quant_pre_process(
+            input_model_path=str(fp32_path),
+            output_model_path=str(prepped_path),
+        )
+    except TypeError:
+        # Handle older onnxruntime signatures using positional args (input_model, output_model_path)
+        quant_pre_process(str(fp32_path), str(prepped_path))
+
+    prepped_graph = onnx.load(str(prepped_path))
+    excluded_nodes = collect_excluded_quant_nodes(
+        [node.name for node in prepped_graph.graph.node if node.name]
     )
+
+    try:
+        quantize_dynamic(
+            model_input=str(prepped_path),
+            model_output=str(int8_path),
+            op_types_to_quantize=["MatMul"],
+            weight_type=QuantType.QUInt8,
+            nodes_to_exclude=excluded_nodes,
+        )
+    finally:
+        if prepped_path.exists():
+            prepped_path.unlink()
 
     tokenizer.save_pretrained(str(onnx_out_dir))
     metadata_payload = {
@@ -423,6 +467,14 @@ def export_banglabert_to_onnx(
         "tactics": list(ALLOWED_TACTICS),
         "fp32_file": fp32_path.name,
         "int8_file": int8_path.name,
+        "attn_implementation": "eager",
+        "quantization": {
+            "quant_pre_process": True,
+            "op_types_to_quantize": ["MatMul"],
+            "weight_type": "QUInt8",
+            "excluded_node_patterns": ["embeddings", "classifier"],
+            "excluded_node_count": len(excluded_nodes),
+        },
     }
     (onnx_out_dir / "export_metadata.json").write_text(
         json.dumps(metadata_payload, indent=2, ensure_ascii=False) + "\n",

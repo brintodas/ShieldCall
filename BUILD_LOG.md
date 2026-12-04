@@ -550,3 +550,23 @@ git status --short
 git commit -m "Add Colab neural/LLM results and Week 3 ONNX export, audio eval, and ASR pipeline"
 git push origin main
 ```
+
+
+---
+
+## Entry 9 — 2026-12-05: Fix INT8 ONNX Quantization Drift (`mean_abs_diff = 0.226224 > 0.05`) in `src/export_onnx.py`
+
+### 1. Bug & Root Cause
+- **Error Observed on Colab:** Running `python3 -m src.export_onnx --train-if-missing` passed FP32 parity vs. PyTorch, then tripped the strict INT8 parity check (`AssertionError: INT8 ONNX mean drift exceeded tolerance 0.05: mean_abs_diff=0.226224`).
+- **Root Causes:**
+  1. Loading `csebuetnlp/banglabert` with default attention used PyTorch SDPA (`scaled_dot_product_attention`), emitting tracer warnings during `torch.onnx.export` and producing un-preprocessed attention subgraphs.
+  2. Calling `quantize_dynamic(..., weight_type=QuantType.QInt8)` directly on the raw FP32 ONNX without `quant_pre_process` quantized **all** `MatMul`/`Gemm` and embedding/classifier nodes—including the sensitive embedding table and final 4-logit classification head—and used signed `QInt8` activations/weights, causing severe logit saturation/calibration shift (`0.226` mean probability error).
+
+### 2. Exact Fix Applied in `src/export_onnx.py` & `tests/test_week3_pipeline.py`
+1. Loaded the PyTorch model with `attn_implementation="eager"` before ONNX export so attention graphs trace cleanly without SDPA warnings.
+2. Added `onnxruntime.quantization.shape_inference.quant_pre_process()` on `model_fp32.onnx` prior to dynamic quantization (writing a temporary `model_fp32_prepped.onnx` cleaned up in `finally`).
+3. Added `collect_excluded_quant_nodes(node_names)` and passed:
+   - `op_types_to_quantize=["MatMul"]`
+   - `weight_type=QuantType.QUInt8`
+   - `nodes_to_exclude=collect_excluded_quant_nodes(...)` (excluding any node matching `embeddings` or `classifier`, keeping encoder attention/FFN `MatMul` layers quantized while preserving logit calibration).
+4. Kept the strict `compute_parity_metrics(..., fp32_max_tol=1e-3, int8_mean_tol=0.05)` assertion intact and added a unit test in `tests/test_week3_pipeline.py` verifying `collect_excluded_quant_nodes()` excludes embedding/classifier nodes while leaving encoder `MatMul` nodes quantized.

@@ -13,6 +13,7 @@ import pytest
 
 from src.eval_asr_pipeline import compute_wer, evaluate_clip_stream, slice_audio_with_vad
 from src.export_onnx import (
+    collect_excluded_quant_nodes,
     compute_parity_metrics,
     export_banglabert_to_onnx,
     select_best_backbone_from_eval,
@@ -180,6 +181,22 @@ def test_vad_chunker_and_rolling_noisy_asr_evaluation() -> None:
 
 
 def test_backbone_selection_and_onnx_parity_checks() -> None:
+    excluded = collect_excluded_quant_nodes(
+        [
+            "/base_model/electra/embeddings/LayerNorm/Add",
+            "/base_model/electra/encoder/layer.0/attention/self/query/MatMul",
+            "/base_model/electra/encoder/layer.0/output/dense/MatMul",
+            "/base_model/classifier/dense/MatMul",
+            "/base_model/classifier/out_proj/MatMul",
+            "",
+        ]
+    )
+    assert excluded == [
+        "/base_model/electra/embeddings/LayerNorm/Add",
+        "/base_model/classifier/dense/MatMul",
+        "/base_model/classifier/out_proj/MatMul",
+    ]
+
     selection = select_best_backbone_from_eval("results/neural_eval.json")
     assert selection["selected_model"] == "csebuetnlp/banglabert"
     assert selection["banglabert_ood_macro_f1"] > selection["banglishbert_ood_macro_f1"]
