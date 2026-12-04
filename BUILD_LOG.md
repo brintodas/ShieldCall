@@ -461,3 +461,92 @@ git status --short
 git commit -m "Scale corpus to 1,600 rows, enforce tactic holdout splits, add BanglaPhish-2026 OOD"
 git push origin main
 ```
+
+
+---
+
+## Entry 7 — 2026-12-04: Week 3 INT8 ONNX Export, Bangla Audio Evaluation Set & Noisy ASR Pipeline
+
+### 1. Colab Neural & Zero-Shot Benchmark Analysis (Why `csebuetnlp/banglabert` Was Selected)
+Prior to Week 3, real GPU benchmark outputs were generated on Colab (`results/neural_eval.json` across `310` held-out family test rows + `900` OOD `BanglaPhish-2026` rows, and `results/zeroshot_llm.json` across `310` held-out rows):
+
+| Model / Variant | Held-Out Test MacroF1 (Neural / Fused) | Held-Out Benign FPR | OOD `BanglaPhish-2026` MacroF1 (Fused) | OOD Benign FPR | p95 Latency |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `csebuetnlp/banglabert` (`combined`, `raw`) | **0.9903 / 1.0000** | **0.0000** | **0.6290** | **0.2200** | 17.80 ms (GPU) |
+| `csebuetnlp/banglabert` (`bangla_only`) | 0.9159 / 1.0000 | 0.0000 | **0.6870** | 0.5667 | 16.33 ms (GPU) |
+| `csebuetnlp/banglishbert` (`combined`, `raw`) | 0.9354 / 1.0000 | 0.0000 | 0.3383 | 0.9956 | 25.11 ms (GPU) |
+| `csebuetnlp/banglishbert` (`combined`, `canonical`) | 0.9581 / 1.0000 | 0.0000 | 0.3333 | 1.0000 | 18.04 ms (GPU) |
+| `Qwen2.5-7B-Instruct` 4-bit (`bangla_only`) | 0.8285 (zero-shot) | 0.2933 | — | — | 3,335.05 ms (GPU) |
+| `Qwen2.5-7B-Instruct` 4-bit (`combined`, fused) | 0.8253 | 0.3467 | — | — | 3,583.03 ms (GPU) |
+
+- **Selection Rationale:** While both `BanglaBERT` and `BanglishBERT` reach `1.000` held-out MacroF1 when fused with `src/rules.py`, `csebuetnlp/banglishbert` severely overfits in-domain patterns and collapses on `Xrenes/BanglaPhish-2026` (`99.6%–100%` benign OOD false-positive rate). `csebuetnlp/banglabert` (`combined`, `raw`) retains `0.9903` neural-only MacroF1 in-domain and achieves nearly **2× higher OOD MacroF1 (`0.6290` vs `0.3383`)**, making it the clear production encoder for INT8 ONNX export. Also note `raw` Banglish outperformed `canonical` normalization on `banglabert` (`0.9903` vs `0.9419` held-out MacroF1; `0.6290` vs `0.5259` OOD MacroF1), confirming `SPEC.md`'s rule to benchmark normalization empirically rather than assuming it helps.
+
+---
+
+### 2. Folders & Files Created or Modified
+| Path | Action | Purpose |
+| :--- | :--- | :--- |
+| `implementation_plan.md` | Modified | Updated Week 3 plan written prior to code/data changes. |
+| `.gitignore` | Modified | Ignores `data/audio_eval/*` while explicitly tracking `!data/audio_eval/demo/` and `!data/audio_eval/demo/**` for Week 4's Scam Call Replay mode. |
+| `src/export_onnx.py` | Created | Selects `csebuetnlp/banglabert` from `results/neural_eval.json`, exports FP32 & dynamic-quantized INT8 ONNX (`models/onnx/`), checks probability parity vs. PyTorch, benchmarks CPU latency & size, supports `--train-if-missing`, and writes `results/onnx_export.json` when executed. |
+| `src/generate_audio_eval.py` | Created | Samples 50 held-out clips (25 scam covering all 4 tactics + 25 benign), synthesizes 16 kHz mono WAVs (`edge-tts` / `gTTS` / offline macOS `say -v Piya` + `ffmpeg`), applies speakerphone DSP degradation (300–3400 Hz bandpass, room IR, 18 dB SNR noise, soft clip, G.711 μ-law + 12 kbps MP3 codec roundtrip), writes `data/audio_eval/manifest.jsonl`, and creates 4 compact replay clips + `demo_manifest.json` in `data/audio_eval/demo/`. |
+| `data/audio_eval/demo/*` | Created | 4 committed speakerphone-degraded demo WAVs (`demo_01_scam_otp.wav`, `demo_02_scam_refund.wav`, `demo_03_benign_friends.wav`, `demo_04_benign_merchant.wav`, `8.26–10.5 s`, `258–328 KB` each) + `demo_manifest.json`. |
+| `src/eval_asr_pipeline.py` | Created | Implements Levenshtein WER (`compute_wer`), 3–5 s energy VAD chunking (`slice_audio_with_vad`), rolling noisy-transcript evaluation (`evaluate_clip_stream`), Optimum ONNX loader for `shamim1122/whisper-small-bangla-onnx` + optional `--compare-benglish` / `--compare-reference`, latency fallback flagging, and writes `results/asr_pipeline_eval.json` when executed. |
+| `tests/test_baselines_and_pipeline.py` | Modified | Validates existing real Colab `results/neural_eval.json` and `results/zeroshot_llm.json` outputs rather than asserting them absent. |
+| `tests/test_week3_pipeline.py` | Created | 7 unit/integration tests covering 16 kHz WAV resampling, FFT bandpass attenuation, 50-clip manifest & 4 demo clips, WER normalization, VAD chunking + rolling noisy-ASR evaluation, backbone selection + ONNX parity checks, CLI `--help`, and no-mocked-results guards. |
+
+---
+
+### 3. Plain-English Micro-Decisions
+1. **ONNX Export Wrapper (`_LogitsWrapper` + `dynamo=False` + `QuantType.QInt8`) in `src/export_onnx.py`:**
+   - *Why:* Hugging Face sequence classifiers return a `SequenceClassifierOutput` object; wrapping `forward(input_ids, attention_mask) -> logits` guarantees clean tensor outputs across PyTorch versions, and passing `dynamo=False` avoids PyTorch 2.6+ external-data splits so `model_fp32.onnx` and `model_int8.onnx` remain single self-contained files for CPU & browser deployment.
+   - *Unmocked guard:* `onnx`, `onnxruntime`, and `torch` are not installed on this macOS CPU environment, so `results/onnx_export.json` and `results/asr_pipeline_eval.json` remain ungenerated locally (`SPEC.md` Rule 3) until run on Colab/ONNX Runtime.
+2. **TTS Cascade & Speakerphone DSP Chain in `src/generate_audio_eval.py`:**
+   - *Why:* `edge-tts` (`bn-BD-NabanitaNeural`/`bn-BD-PradeepNeural`) and `gTTS` are tried first when installed, with macOS `say -v Piya` (`bn_IN`) + `ffmpeg` as the local offline fallback. To avoid evaluating ASR only on studio-clean speech, `degrade_speakerphone_audio()` models a real phone-over-speakerphone capture: 4th-order `300–3400 Hz` Butterworth bandpass, `18/37/63 ms` room early reflections, `18 dB` SNR speech-band noise, `tanh` saturation, ITU-T G.711 μ-law 8-bit companding, and a `12 kbps` `ffmpeg` MP3 codec roundtrip.
+3. **Shortest Complete Utterance Selection for `data/audio_eval/demo/`:**
+   - *Issue encountered & fixed:* Initial `_write_demo_clips()` trimmed the first matching clips at `5.5 s` (clipping a `11.94 s` scam utterance before its final `"পিন নাম্বারটা টাইপ করুন"` phrase). Updated `_write_demo_clips()` to pick the shortest matching clip per category (`corp_0197` `9.633 s`, `corp_0596` `10.5 s`, `seed_033` `9.619 s`, `corp_1213` `8.264 s`) with `max_demo_sec=10.5`, keeping every WAV compact (`258–328 KB`) with the full spoken sentence intact.
+4. **Zero Ground-Truth Leakage in `src/eval_asr_pipeline.py`:**
+   - *Why:* `evaluate_clip_stream()` never accepts `ground_truth_text`; it slices audio via 3–5 s energy VAD (`slice_audio_with_vad`), transcribes each chunk via `shamim1122/whisper-small-bangla-onnx` (`subfolder="onnx"`, `encoder_model_quantized.onnx` + `decoder_model_merged_quantized.onnx`), feeds only the rolling *noisy ASR transcript* into `OnnxScamClassifier` + `src/rules.py` + `src/fusion.py`, and records `time_to_first_alert_sec` from first speech onset.
+
+---
+
+### 4. Exact Terminal Commands & Outputs
+
+```bash
+python3 -m src.generate_audio_eval && ls -lh data/audio_eval/demo/
+```
+```text
+GENERATED 50 audio pairs (scam=25, benign=25, backend=macos-say) -> data/audio_eval/manifest.jsonl + 4 demo clips in data/audio_eval/demo/
+demo_01_scam_otp.wav 9.633 ['support_impersonation', 'otp_pin_extraction'] corp_0197 (301K)
+demo_02_scam_refund.wav 10.5 ['wrong_number_refund'] corp_0596 (328K)
+demo_03_benign_friends.wav 9.619 [] seed_033 (301K)
+demo_04_benign_merchant.wav 8.264 [] corp_1213 (258K)
+demo_manifest.json (2.8K)
+```
+
+```bash
+python3 -m pytest -v
+```
+```text
+tests/test_baselines_and_pipeline.py: 9 passed
+tests/test_fusion.py: 23 passed
+tests/test_rules.py: 34 passed
+tests/test_schema.py: 21 passed
+tests/test_split_data.py: 7 passed
+tests/test_week3_pipeline.py: 7 passed
+
+============================== 101 passed in 9.24s ==============================
+```
+
+
+---
+
+## Entry 8 — 2026-12-04: Commit & Push Colab Results & Week 3 Speech/ONNX Pipeline to GitHub
+
+### Commands Executed
+```bash
+git add .
+git status --short
+git commit -m "Add Colab neural/LLM results and Week 3 ONNX export, audio eval, and ASR pipeline"
+git push origin main
+```

@@ -1,7 +1,14 @@
-# ShieldCall BD — Full-Scale (~1,600-Row) Dataset, Tactic-Guaranteed Holdout Splits & BanglaPhish-2026 OOD Plan
+# ShieldCall BD — Week 3 Implementation Plan (INT8 ONNX Export, Bangla ASR Speech Layer & Full-Pipeline Noisy Audio Evaluation)
 
 ## Goal
-Scale **ShieldCall BD** from the 40-row starter seed to a balanced **1,600-row** corpus (`800` scam + `800` hard-negative benign) with zero `family_id` leakage, guaranteed per-tactic test support (`>= 25` positive examples for every tactic), out-of-the-box `Xrenes/BanglaPhish-2026` OOD test-split ingestion, updated full-scale classical baselines in `results/baselines.json`, full `pytest` verification, and complete chronological documentation in `BUILD_LOG.md`.
+Deliver Week 3 of **ShieldCall BD** in `/Users/brintodas/Downloads/SheildCall BD` strictly following `SPEC.md`:
+1. Update `implementation_plan.md` **first** (in both the Antigravity artifact directory and workspace root) before editing any other files.
+2. Update `.gitignore` to keep large audio datasets (`data/audio_eval/*`) and model checkpoints/ONNX binaries (`models/`, `*.onnx`) ignored while explicitly allowing `data/audio_eval/demo/` (`!data/audio_eval/demo/`, `!data/audio_eval/demo/**`) for Week 4's Scam Call Replay mode.
+3. Update `tests/test_baselines_and_pipeline.py` so the newly added real Colab benchmark files (`results/neural_eval.json` and `results/zeroshot_llm.json`) are schema-checked when present rather than asserted absent.
+4. Implement `src/export_onnx.py` to select and export fine-tuned `csebuetnlp/banglabert` (chosen over `csebuetnlp/banglishbert` due to markedly stronger OOD generalization on `Xrenes/BanglaPhish-2026` in `results/neural_eval.json`) to FP32 and INT8 dynamic-quantized ONNX (`models/onnx/`), verify max/mean probability drift vs. PyTorch on `data/processed/test_heldout_families.jsonl`, measure pure-CPU single-sample `p50`/`p95` latency (ms) and file sizes (MB), support `--train-if-missing` for one-command Colab execution, and write real metrics to `results/onnx_export.json` (never mocked locally).
+5. Implement `src/generate_audio_eval.py` to sample 50 stratified clips from `data/processed/test_heldout_families.jsonl` (`25` scam covering all 4 tactics + `25` benign hard negatives), synthesize clean 16 kHz mono Bangla speech WAVs (`edge-tts` -> `gTTS` -> macOS `say -v Piya` fallback), create realistic speakerphone-degraded counterparts (300–3400 Hz Butterworth bandpass, early room reflections, 18 dB SNR ambient noise, and low-bitrate codec/μ-law compression), write `data/audio_eval/manifest.jsonl`, and export 4 compact demo clips + `demo_manifest.json` into `data/audio_eval/demo/`.
+6. Implement `src/eval_asr_pipeline.py` to slice audio into 3–5 s speech chunks with VAD (skipping silence), transcribe with `shamim1122/whisper-small-bangla-onnx` (`Apache-2.0`) plus optional `--compare-benglish` (`the-blue-panther/whisper-small-benglish`, `MIT`) and `--compare-reference` (`bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium`, `Apache-2.0`), score rolling *actual noisy ASR transcripts* through the INT8 ONNX classifier + `src/rules.py` + `src/fusion.py`, and save real WER, scam recall, benign FPR, per-chunk latency (ms), and simulated time-to-first-alert (s) to `results/asr_pipeline_eval.json` (never mocked locally).
+7. Implement `tests/test_week3_pipeline.py`, generate the local 50-clip audio set + 4 committed demo clips in `data/audio_eval/demo/`, run `pytest -v`, and append chronological **Entry 7** to `BUILD_LOG.md`.
 
 ---
 
@@ -11,23 +18,27 @@ Scale **ShieldCall BD** from the 40-row starter seed to a balanced **1,600-row**
 1. Update `/Users/brintodas/.gemini/antigravity/brain/3533a467-7548-48d9-8f98-70de8efd1328/implementation_plan.md`.
 2. Write the identical updated `implementation_plan.md` to `/Users/brintodas/Downloads/SheildCall BD/implementation_plan.md`.
 
-### Step 2: Implement `src/build_dataset.py` & Generate `data/raw/full_corpus.jsonl` (1,600 Rows)
-1. Keep `data/raw/seed_examples.jsonl` (`40` rows) untouched so all Week 1 seed-contract tests continue to pass and seed provenance is preserved.
-2. Create `src/build_dataset.py` that deterministically (`--seed 42`) builds `data/raw/full_corpus.jsonl` containing **1,600 unique, schema-validated rows** (`800` scam across `20` distinct `family_id` templates × `40` rows + `800` hard-negative benign across `16` distinct `family_id` templates × `50` rows):
-   - Preserves `reviewed_by_native` from any existing seed records loaded from `--seed-path` (`True` stays `True`), while setting `reviewed_by_native: false` on all newly generated rows (`SPEC.md` Rule 5).
-   - Populates natural Bangla (`text_bn`), romanized Banglish (`text_banglish`), channel (`call_chunk` or `sms`), and validates every row with `src/schema.py`.
-   - Verifies benign rule false-positive rate stays `<= 0.03` via `src/rules.py`.
+### Step 2: Update `.gitignore` & Existing Result-File Test Assertion
+1. Ignore `data/audio_eval/*` while un-ignoring `!data/audio_eval/demo/` and `!data/audio_eval/demo/**`.
+2. Update `tests/test_baselines_and_pipeline.py` so existing real Colab outputs (`results/neural_eval.json`, `results/zeroshot_llm.json`) are validated if present while asserting `results/onnx_export.json` and `results/asr_pipeline_eval.json` are not mocked locally.
 
-### Step 3: Update `src/split_data.py` for Full-Scale Family Holdout & Per-Tactic Test Assertions
-1. Add `assert_heldout_test_coverage(test, min_scam_families=4, min_benign_families=3, min_tactic_positives=25)` in `src/split_data.py`.
-2. Update `split_records(...)` and `split_jsonl_file(...)` with default `--input data/raw/full_corpus.jsonl` and `--train-ratio 0.68 --val-ratio 0.13 --test-ratio 0.19` (~`310` test rows across `4` scam families and `3` benign families), searching deterministic `GroupShuffleSplit` seeds to satisfy zero `family_id` leakage, `>= 25` positive examples per tactic in `test_heldout_families.jsonl`, and non-zero tactic support in `train` and `val`.
-3. Materialize `data/processed/{train,val,test,test_heldout_families}.jsonl`.
+### Step 3: Implement `src/export_onnx.py`
+1. `select_best_backbone_from_eval()` comparing `csebuetnlp/banglabert` vs `csebuetnlp/banglishbert` in `results/neural_eval.json`.
+2. `compute_parity_metrics()` verifying FP32 and INT8 probability drift and binary agreement vs. PyTorch.
+3. `OnnxScamClassifier` CPU inference wrapper (`CPUExecutionProvider`) reusable by `src/eval_asr_pipeline.py`.
+4. `export_banglabert_to_onnx()` with `--train-if-missing` (loading strict `family_id` splits via `src/train_classifier.py`), `model_fp32.onnx`, `model_int8.onnx`, latency/size benchmarking, and real output to `results/onnx_export.json`.
 
-### Step 4: Implement `src/fetch_ood_banglaphish.py` & Generate `data/raw/banglaphish_ood.jsonl`
-1. Download the official `Xrenes/BanglaPhish-2026` test split (`data/splits/test.jsonl`), verify its upstream SHA-256 checksum, transliterate `text_bn` to romanized `text_banglish`, map metadata to ShieldCall BD schema fields (`reviewed_by_native: false`), and save to `data/raw/banglaphish_ood.jsonl`.
-2. Verify both `load_and_validate_jsonl("data/raw/banglaphish_ood.jsonl")` and `src.train_classifier.load_ood_records("data/raw/banglaphish_ood.jsonl")` pass out of the box.
+### Step 4: Implement `src/generate_audio_eval.py` & Generate 50 Clips + 4 Demo Clips
+1. Stratified 50-clip sampling from `data/processed/test_heldout_families.jsonl` (25 scam covering all 4 tactics + 25 benign).
+2. Clean 16 kHz mono WAV synthesis (`edge-tts` -> `gTTS` -> macOS `say -v Piya` + `ffmpeg`).
+3. Speakerphone degradation (`300–3400 Hz` bandpass, room reflections, `18 dB` SNR noise, soft clip + G.711 μ-law / optional codec).
+4. Write `data/audio_eval/manifest.jsonl` and 4 compact replay clips + `demo_manifest.json` in `data/audio_eval/demo/`.
 
-### Step 5: Update Tests, Re-Run `src/baselines.py` & `pytest`, and Append Entry 5 to `BUILD_LOG.md`
-1. Extend `tests/test_split_data.py` and `tests/test_baselines_and_pipeline.py` to test corpus generation, `assert_heldout_test_coverage`, `fetch_ood_banglaphish`, and full-scale split invariants.
-2. Run `python3 -m src.baselines` and `python3 -m pytest -v`.
-3. Append Entry 5 to `BUILD_LOG.md` with exact family counts, tactic distributions, commands, and full outputs.
+### Step 5: Implement `src/eval_asr_pipeline.py`
+1. `normalize_for_wer` and `compute_wer` (Levenshtein word error rate).
+2. `slice_audio_with_vad` (3.0–5.0 s speech chunking skipping silence).
+3. `evaluate_clip_stream` (rolling noisy ASR transcript -> `OnnxScamClassifier` + `src/rules.py` + `src/fusion.py`, measuring time-to-first-alert and per-chunk latency).
+4. `run_asr_pipeline_eval` supporting `shamim1122/whisper-small-bangla-onnx`, `--compare-benglish`, `--compare-reference`, latency fallback reporting, `--max-samples`, and saving real results to `results/asr_pipeline_eval.json`.
+
+### Step 6: Write `tests/test_week3_pipeline.py`, Run `pytest -v`, and Append Entry 7 to `BUILD_LOG.md`
+1. Verify all unit tests, demo clips, gitignore rules, and document everything in `BUILD_LOG.md`.

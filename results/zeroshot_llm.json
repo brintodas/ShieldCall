@@ -1,0 +1,147 @@
+{
+  "generated_at_utc": "2026-12-04T17:06:12.339365+00:00",
+  "model_id": "Qwen/Qwen2.5-7B-Instruct",
+  "quantization": "4bit_nf4_double_quant",
+  "banglish_norm": "raw",
+  "dataset": {
+    "test_path": "data/processed/test_heldout_families.jsonl",
+    "test_rows": 310,
+    "zero_family_leakage_verified": true
+  },
+  "views": {
+    "bangla_only": {
+      "evaluated_samples": 310,
+      "scam_support": 160,
+      "benign_support": 150,
+      "tp": 152,
+      "fp": 44,
+      "tn": 106,
+      "fn": 8,
+      "scam_recall": 0.95,
+      "benign_fpr": 0.293333,
+      "binary_precision": 0.77551,
+      "binary_f1": 0.853933,
+      "macro_f1": 0.828481,
+      "per_tactic_f1": {
+        "support_impersonation": 0.327869,
+        "otp_pin_extraction": 0.689394,
+        "fake_urgency": 0.636364,
+        "wrong_number_refund": 0.26087
+      },
+      "per_tactic_support": {
+        "support_impersonation": 40,
+        "otp_pin_extraction": 120,
+        "fake_urgency": 40,
+        "wrong_number_refund": 40
+      },
+      "tactic_macro_f1": 0.478624,
+      "tactic_macro_f1_present_only": 0.478624,
+      "p50_latency_ms": 2600.6169,
+      "p95_latency_ms": 3335.0514,
+      "mean_latency_ms": 2610.7251,
+      "view": "bangla_only",
+      "skipped_empty_bn_rows": 0,
+      "parse_failures": 0
+    },
+    "banglish_only": {
+      "evaluated_samples": 310,
+      "scam_support": 160,
+      "benign_support": 150,
+      "tp": 158,
+      "fp": 50,
+      "tn": 100,
+      "fn": 2,
+      "scam_recall": 0.9875,
+      "benign_fpr": 0.333333,
+      "binary_precision": 0.759615,
+      "binary_f1": 0.858696,
+      "macro_f1": 0.826173,
+      "per_tactic_f1": {
+        "support_impersonation": 0.37037,
+        "otp_pin_extraction": 0.673469,
+        "fake_urgency": 0.506329,
+        "wrong_number_refund": 0.095238
+      },
+      "per_tactic_support": {
+        "support_impersonation": 40,
+        "otp_pin_extraction": 120,
+        "fake_urgency": 40,
+        "wrong_number_refund": 40
+      },
+      "tactic_macro_f1": 0.411351,
+      "tactic_macro_f1_present_only": 0.411352,
+      "p50_latency_ms": 2262.8264,
+      "p95_latency_ms": 3068.8357,
+      "mean_latency_ms": 2342.8748,
+      "view": "banglish_only",
+      "skipped_empty_bn_rows": 0,
+      "parse_failures": 0
+    },
+    "combined": {
+      "evaluated_samples": 310,
+      "scam_support": 160,
+      "benign_support": 150,
+      "tp": 151,
+      "fp": 52,
+      "tn": 98,
+      "fn": 9,
+      "scam_recall": 0.94375,
+      "benign_fpr": 0.346667,
+      "binary_precision": 0.743842,
+      "binary_f1": 0.831956,
+      "macro_f1": 0.797301,
+      "per_tactic_f1": {
+        "support_impersonation": 0.290323,
+        "otp_pin_extraction": 0.638783,
+        "fake_urgency": 0.643678,
+        "wrong_number_refund": 0.431373
+      },
+      "per_tactic_support": {
+        "support_impersonation": 40,
+        "otp_pin_extraction": 120,
+        "fake_urgency": 40,
+        "wrong_number_refund": 40
+      },
+      "tactic_macro_f1": 0.501039,
+      "tactic_macro_f1_present_only": 0.501039,
+      "p50_latency_ms": 2843.4578,
+      "p95_latency_ms": 3583.0328,
+      "mean_latency_ms": 2851.4768,
+      "view": "combined",
+      "skipped_empty_bn_rows": 0,
+      "parse_failures": 0
+    },
+    "combined_with_rule_fusion": {
+      "evaluated_samples": 310,
+      "scam_support": 160,
+      "benign_support": 150,
+      "tp": 160,
+      "fp": 52,
+      "tn": 98,
+      "fn": 0,
+      "scam_recall": 1.0,
+      "benign_fpr": 0.346667,
+      "binary_precision": 0.754717,
+      "binary_f1": 0.860215,
+      "macro_f1": 0.825269,
+      "per_tactic_f1": {
+        "support_impersonation": 0.507042,
+        "otp_pin_extraction": 0.802676,
+        "fake_urgency": 0.643678,
+        "wrong_number_refund": 0.431373
+      },
+      "per_tactic_support": {
+        "support_impersonation": 40,
+        "otp_pin_extraction": 120,
+        "fake_urgency": 40,
+        "wrong_number_refund": 40
+      },
+      "tactic_macro_f1": 0.596192,
+      "tactic_macro_f1_present_only": 0.596192,
+      "p50_latency_ms": 2843.4578,
+      "p95_latency_ms": 3583.0328,
+      "mean_latency_ms": 2851.4768,
+      "view": "combined_with_rule_fusion"
+    }
+  }
+}

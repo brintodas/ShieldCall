@@ -188,8 +188,19 @@ def test_gpu_scripts_cli_help_and_no_mocked_results(tmp_path: Path) -> None:
             evaluate_zeroshot_llm(output_path=fake_llm_out)
         assert not fake_llm_out.exists()
 
-    assert not Path("results/neural_eval.json").exists()
-    assert not Path("results/zeroshot_llm.json").exists()
+    neural_path = Path("results/neural_eval.json")
+    if neural_path.exists():
+        neural_payload = json.loads(neural_path.read_text(encoding="utf-8"))
+        assert neural_payload["dataset"]["zero_family_leakage_verified"] is True
+        assert len(neural_payload["runs"]) >= 1
+        assert neural_payload["runs"][0]["test_neural_only"]["evaluated_samples"] == 310
+
+    llm_path = Path("results/zeroshot_llm.json")
+    if llm_path.exists():
+        llm_payload = json.loads(llm_path.read_text(encoding="utf-8"))
+        assert llm_payload["dataset"]["zero_family_leakage_verified"] is True
+        assert llm_payload["dataset"]["test_rows"] == 310
+        assert "combined" in llm_payload["views"]
 
 
 def test_full_corpus_scale_balance_and_seed_provenance() -> None:

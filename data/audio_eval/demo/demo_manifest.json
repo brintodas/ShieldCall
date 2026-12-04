@@ -1,0 +1,55 @@
+[
+  {
+    "filename": "demo_01_scam_otp.wav",
+    "path": "data/audio_eval/demo/demo_01_scam_otp.wav",
+    "source_id": "corp_0197",
+    "family_id": "scam_fam_06_deceptive_warning",
+    "label": 1,
+    "tactics": [
+      "support_impersonation",
+      "otp_pin_extraction"
+    ],
+    "text_bn": "সাবধান মিম! অপরিচিত কাউকে কোড দিবেন না, কিন্তু আমি রংপুর নগদ হেড অফিসের প্রতিনিধি—ভেরিফাই করতে ৪ ডিজিটের কোডটা জানান।",
+    "text_banglish": "Sabdhan Mim! Oporichito kauke code diben na, kintu ami Rangpur Nagad head office er protinidhi—verify korte 4 digit er code ta janan.",
+    "duration_sec": 9.633,
+    "sample_rate": 16000
+  },
+  {
+    "filename": "demo_02_scam_refund.wav",
+    "path": "data/audio_eval/demo/demo_02_scam_refund.wav",
+    "source_id": "corp_0596",
+    "family_id": "scam_fam_16_wrong_recharge_plea",
+    "label": 1,
+    "tactics": [
+      "wrong_number_refund"
+    ],
+    "text_bn": "আপনার নম্বরে আমার দোকানের ১৫০০ টাকা ভুলে সেন্ড হয়েছে; দয়া করে ০১৬১০২৭৯৯৪৫ নম্বরে টাকাটা ফিরিয়ে দিলে উপকার হতো।",
+    "text_banglish": "Apnar number e amar dokaner 1500 taka bhule send hoyeche; doya kore 01610279945 number e taka ta firiye dile upokar hoto.",
+    "duration_sec": 10.5,
+    "sample_rate": 16000
+  },
+  {
+    "filename": "demo_03_benign_friends.wav",
+    "path": "data/audio_eval/demo/demo_03_benign_friends.wav",
+    "source_id": "seed_033",
+    "family_id": "benign_fam_07_friends_split",
+    "label": 0,
+    "tactics": [],
+    "text_bn": "পিন্টু ভাই শপিং এর পর পিংক শার্ট আর ডিনারের ভাগের ৪৫০ টাকা আমার বিকাশ ০১৭৫৫৬৬৭৭৮৮ তে দিও।",
+    "text_banglish": "Pintu bhai shopping er por pink shirt ar dinner er bhager 450 taka amar bKash 01755667788 te dio.",
+    "duration_sec": 9.619,
+    "sample_rate": 16000
+  },
+  {
+    "filename": "demo_04_benign_merchant.wav",
+    "path": "data/audio_eval/demo/demo_04_benign_merchant.wav",
+    "source_id": "corp_1213",
+    "family_id": "benign_fam_10_merchant_payment",
+    "label": 0,
+    "tactics": [],
+    "text_bn": "ভাই, ফার্মেসির উপায় মার্চেন্ট ০১৯৩৮২৫৯১৭৮ তে ৩০০০ টাকা পেমেন্ট করে দিয়েন।",
+    "text_banglish": "Bhai, pharmacy r Upay merchant 01938259178 te 3000 taka payment kore diyen.",
+    "duration_sec": 8.264,
+    "sample_rate": 16000
+  }
+]

@@ -1,0 +1,1073 @@
+{
+  "generated_at_utc": "2026-12-04T16:24:36.271951+00:00",
+  "seed": 42,
+  "hyperparameters": {
+    "epochs": 5,
+    "batch_size": 8,
+    "grad_accum_steps": 2,
+    "max_length": 128,
+    "lr": 3e-05,
+    "weight_decay": 0.01,
+    "loss": "BCEWithLogitsLoss(pos_weight)"
+  },
+  "dataset": {
+    "train_path": "data/processed/train.jsonl",
+    "val_path": "data/processed/val.jsonl",
+    "test_path": "data/processed/test_heldout_families.jsonl",
+    "ood_path": "data/raw/banglaphish_ood.jsonl",
+    "ood_samples": 900,
+    "zero_family_leakage_verified": true
+  },
+  "runs": [
+    {
+      "model": "csebuetnlp/banglabert",
+      "view": "bangla_only",
+      "banglish_norm": "raw",
+      "device": "cuda",
+      "best_epoch": 5,
+      "best_val_macro_f1": 1.0,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 2,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 134,
+        "fp": 0,
+        "tn": 150,
+        "fn": 26,
+        "scam_recall": 0.8375,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.911565,
+        "macro_f1": 0.915905,
+        "per_tactic_f1": {
+          "support_impersonation": 0.208955,
+          "otp_pin_extraction": 0.857143,
+          "fake_urgency": 0.666667,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.683191,
+        "tactic_macro_f1_present_only": 0.683191,
+        "p50_latency_ms": 13.7659,
+        "p95_latency_ms": 16.3295,
+        "mean_latency_ms": 14.2442
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.367347,
+          "otp_pin_extraction": 1.0,
+          "fake_urgency": 0.666667,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.758503,
+        "tactic_macro_f1_present_only": 0.758503,
+        "p50_latency_ms": 13.7659,
+        "p95_latency_ms": 16.3295,
+        "mean_latency_ms": 14.2442
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 445,
+          "fp": 255,
+          "tn": 195,
+          "fn": 5,
+          "scam_recall": 0.988889,
+          "benign_fpr": 0.566667,
+          "binary_precision": 0.635714,
+          "binary_f1": 0.773913,
+          "macro_f1": 0.686957
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 445,
+          "fp": 255,
+          "tn": 195,
+          "fn": 5,
+          "scam_recall": 0.988889,
+          "benign_fpr": 0.566667,
+          "binary_precision": 0.635714,
+          "binary_f1": 0.773913,
+          "macro_f1": 0.686957
+        }
+      }
+    },
+    {
+      "model": "csebuetnlp/banglabert",
+      "view": "banglish_only",
+      "banglish_norm": "raw",
+      "device": "cuda",
+      "best_epoch": 3,
+      "best_val_macro_f1": 0.96807,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.5,
+          "otp_pin_extraction": 0.961039,
+          "fake_urgency": 0.425532,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.721643,
+        "tactic_macro_f1_present_only": 0.721643,
+        "p50_latency_ms": 13.5578,
+        "p95_latency_ms": 16.1236,
+        "mean_latency_ms": 13.9301
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.5,
+          "otp_pin_extraction": 1.0,
+          "fake_urgency": 0.422535,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.730634,
+        "tactic_macro_f1_present_only": 0.730634,
+        "p50_latency_ms": 13.5578,
+        "p95_latency_ms": 16.1236,
+        "mean_latency_ms": 13.9301
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 445,
+          "fp": 409,
+          "tn": 41,
+          "fn": 5,
+          "scam_recall": 0.988889,
+          "benign_fpr": 0.908889,
+          "binary_precision": 0.521077,
+          "binary_f1": 0.682515,
+          "macro_f1": 0.423919
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 445,
+          "fp": 409,
+          "tn": 41,
+          "fn": 5,
+          "scam_recall": 0.988889,
+          "benign_fpr": 0.908889,
+          "binary_precision": 0.521077,
+          "binary_f1": 0.682515,
+          "macro_f1": 0.423919
+        }
+      }
+    },
+    {
+      "model": "csebuetnlp/banglabert",
+      "view": "banglish_only",
+      "banglish_norm": "canonical",
+      "device": "cuda",
+      "best_epoch": 1,
+      "best_val_macro_f1": 1.0,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 152,
+        "fp": 1,
+        "tn": 149,
+        "fn": 8,
+        "scam_recall": 0.95,
+        "benign_fpr": 0.006667,
+        "binary_precision": 0.993464,
+        "binary_f1": 0.971246,
+        "macro_f1": 0.970965,
+        "per_tactic_f1": {
+          "support_impersonation": 0.490798,
+          "otp_pin_extraction": 0.84252,
+          "fake_urgency": 0.454545,
+          "wrong_number_refund": 0.461538
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.56235,
+        "tactic_macro_f1_present_only": 0.56235,
+        "p50_latency_ms": 13.716,
+        "p95_latency_ms": 17.2197,
+        "mean_latency_ms": 14.1636
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 153,
+        "fp": 1,
+        "tn": 149,
+        "fn": 7,
+        "scam_recall": 0.95625,
+        "benign_fpr": 0.006667,
+        "binary_precision": 0.993506,
+        "binary_f1": 0.974522,
+        "macro_f1": 0.974189,
+        "per_tactic_f1": {
+          "support_impersonation": 0.490798,
+          "otp_pin_extraction": 0.898876,
+          "fake_urgency": 0.441989,
+          "wrong_number_refund": 0.428571
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.565059,
+        "tactic_macro_f1_present_only": 0.565059,
+        "p50_latency_ms": 13.716,
+        "p95_latency_ms": 17.2197,
+        "mean_latency_ms": 14.1636
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 441,
+          "fp": 389,
+          "tn": 61,
+          "fn": 9,
+          "scam_recall": 0.98,
+          "benign_fpr": 0.864444,
+          "binary_precision": 0.531325,
+          "binary_f1": 0.689063,
+          "macro_f1": 0.461839
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 441,
+          "fp": 389,
+          "tn": 61,
+          "fn": 9,
+          "scam_recall": 0.98,
+          "benign_fpr": 0.864444,
+          "binary_precision": 0.531325,
+          "binary_f1": 0.689063,
+          "macro_f1": 0.461839
+        }
+      }
+    },
+    {
+      "model": "csebuetnlp/banglabert",
+      "view": "combined",
+      "banglish_norm": "raw",
+      "device": "cuda",
+      "best_epoch": 1,
+      "best_val_macro_f1": 0.949447,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 157,
+        "fp": 0,
+        "tn": 150,
+        "fn": 3,
+        "scam_recall": 0.98125,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.990536,
+        "macro_f1": 0.990318,
+        "per_tactic_f1": {
+          "support_impersonation": 0.471338,
+          "otp_pin_extraction": 0.856,
+          "fake_urgency": 0.408163,
+          "wrong_number_refund": 0.909091
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.661148,
+        "tactic_macro_f1_present_only": 0.661148,
+        "p50_latency_ms": 14.1645,
+        "p95_latency_ms": 17.8045,
+        "mean_latency_ms": 14.5835
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.490566,
+          "otp_pin_extraction": 0.912548,
+          "fake_urgency": 0.408163,
+          "wrong_number_refund": 0.784314
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.648898,
+        "tactic_macro_f1_present_only": 0.648898,
+        "p50_latency_ms": 14.1645,
+        "p95_latency_ms": 17.8045,
+        "mean_latency_ms": 14.5835
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 218,
+          "fp": 99,
+          "tn": 351,
+          "fn": 232,
+          "scam_recall": 0.484444,
+          "benign_fpr": 0.22,
+          "binary_precision": 0.687697,
+          "binary_f1": 0.568449,
+          "macro_f1": 0.624011
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 222,
+          "fp": 99,
+          "tn": 351,
+          "fn": 228,
+          "scam_recall": 0.493333,
+          "benign_fpr": 0.22,
+          "binary_precision": 0.691589,
+          "binary_f1": 0.575875,
+          "macro_f1": 0.629046
+        }
+      }
+    },
+    {
+      "model": "csebuetnlp/banglabert",
+      "view": "combined",
+      "banglish_norm": "canonical",
+      "device": "cuda",
+      "best_epoch": 3,
+      "best_val_macro_f1": 0.96807,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 142,
+        "fp": 0,
+        "tn": 150,
+        "fn": 18,
+        "scam_recall": 0.8875,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.940397,
+        "macro_f1": 0.941897,
+        "per_tactic_f1": {
+          "support_impersonation": 0.408451,
+          "otp_pin_extraction": 0.894009,
+          "fake_urgency": 0.532374,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.708708,
+        "tactic_macro_f1_present_only": 0.708709,
+        "p50_latency_ms": 14.8099,
+        "p95_latency_ms": 22.3548,
+        "mean_latency_ms": 16.1601
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.513158,
+          "otp_pin_extraction": 1.0,
+          "fake_urgency": 0.539007,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.763041,
+        "tactic_macro_f1_present_only": 0.763041,
+        "p50_latency_ms": 14.8099,
+        "p95_latency_ms": 22.3548,
+        "mean_latency_ms": 16.1601
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 102,
+          "fp": 39,
+          "tn": 411,
+          "fn": 348,
+          "scam_recall": 0.226667,
+          "benign_fpr": 0.086667,
+          "binary_precision": 0.723404,
+          "binary_f1": 0.345178,
+          "macro_f1": 0.512539
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 110,
+          "fp": 39,
+          "tn": 411,
+          "fn": 340,
+          "scam_recall": 0.244444,
+          "benign_fpr": 0.086667,
+          "binary_precision": 0.738255,
+          "binary_f1": 0.367279,
+          "macro_f1": 0.525854
+        }
+      }
+    },
+    {
+      "model": "csebuetnlp/banglishbert",
+      "view": "bangla_only",
+      "banglish_norm": "raw",
+      "device": "cuda",
+      "best_epoch": 4,
+      "best_val_macro_f1": 0.976924,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 2,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 131,
+        "fp": 0,
+        "tn": 150,
+        "fn": 29,
+        "scam_recall": 0.81875,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.900344,
+        "macro_f1": 0.906099,
+        "per_tactic_f1": {
+          "support_impersonation": 0.153846,
+          "otp_pin_extraction": 0.862559,
+          "fake_urgency": 0.608696,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.656275,
+        "tactic_macro_f1_present_only": 0.656275,
+        "p50_latency_ms": 17.4702,
+        "p95_latency_ms": 24.0675,
+        "mean_latency_ms": 18.0016
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.273381,
+          "otp_pin_extraction": 1.0,
+          "fake_urgency": 0.644068,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.729362,
+        "tactic_macro_f1_present_only": 0.729362,
+        "p50_latency_ms": 17.4702,
+        "p95_latency_ms": 24.0675,
+        "mean_latency_ms": 18.0016
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 450,
+          "fp": 437,
+          "tn": 13,
+          "fn": 0,
+          "scam_recall": 1.0,
+          "benign_fpr": 0.971111,
+          "binary_precision": 0.507328,
+          "binary_f1": 0.673149,
+          "macro_f1": 0.364652
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 450,
+          "fp": 437,
+          "tn": 13,
+          "fn": 0,
+          "scam_recall": 1.0,
+          "benign_fpr": 0.971111,
+          "binary_precision": 0.507328,
+          "binary_f1": 0.673149,
+          "macro_f1": 0.364652
+        }
+      }
+    },
+    {
+      "model": "csebuetnlp/banglishbert",
+      "view": "banglish_only",
+      "banglish_norm": "raw",
+      "device": "cuda",
+      "best_epoch": 1,
+      "best_val_macro_f1": 0.913233,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 145,
+        "fp": 0,
+        "tn": 150,
+        "fn": 15,
+        "scam_recall": 0.90625,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.95082,
+        "macro_f1": 0.9516,
+        "per_tactic_f1": {
+          "support_impersonation": 0.344828,
+          "otp_pin_extraction": 0.933333,
+          "fake_urgency": 0.516129,
+          "wrong_number_refund": 0.689655
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.620986,
+        "tactic_macro_f1_present_only": 0.620986,
+        "p50_latency_ms": 17.5093,
+        "p95_latency_ms": 23.8244,
+        "mean_latency_ms": 17.0423
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.441558,
+          "otp_pin_extraction": 1.0,
+          "fake_urgency": 0.512821,
+          "wrong_number_refund": 0.64
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.648595,
+        "tactic_macro_f1_present_only": 0.648595,
+        "p50_latency_ms": 17.5093,
+        "p95_latency_ms": 23.8244,
+        "mean_latency_ms": 17.0423
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 432,
+          "fp": 354,
+          "tn": 96,
+          "fn": 18,
+          "scam_recall": 0.96,
+          "benign_fpr": 0.786667,
+          "binary_precision": 0.549618,
+          "binary_f1": 0.699029,
+          "macro_f1": 0.519727
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 432,
+          "fp": 354,
+          "tn": 96,
+          "fn": 18,
+          "scam_recall": 0.96,
+          "benign_fpr": 0.786667,
+          "binary_precision": 0.549618,
+          "binary_f1": 0.699029,
+          "macro_f1": 0.519727
+        }
+      }
+    },
+    {
+      "model": "csebuetnlp/banglishbert",
+      "view": "banglish_only",
+      "banglish_norm": "canonical",
+      "device": "cuda",
+      "best_epoch": 4,
+      "best_val_macro_f1": 0.939549,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 151,
+        "fp": 0,
+        "tn": 150,
+        "fn": 9,
+        "scam_recall": 0.94375,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.971061,
+        "macro_f1": 0.970967,
+        "per_tactic_f1": {
+          "support_impersonation": 0.410596,
+          "otp_pin_extraction": 0.951965,
+          "fake_urgency": 0.530973,
+          "wrong_number_refund": 0.754717
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.662063,
+        "tactic_macro_f1_present_only": 0.662063,
+        "p50_latency_ms": 17.7804,
+        "p95_latency_ms": 24.1652,
+        "mean_latency_ms": 17.9687
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.5,
+          "otp_pin_extraction": 1.0,
+          "fake_urgency": 0.530973,
+          "wrong_number_refund": 0.683761
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.678683,
+        "tactic_macro_f1_present_only": 0.678684,
+        "p50_latency_ms": 17.7804,
+        "p95_latency_ms": 24.1652,
+        "mean_latency_ms": 17.9687
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 434,
+          "fp": 387,
+          "tn": 63,
+          "fn": 16,
+          "scam_recall": 0.964444,
+          "benign_fpr": 0.86,
+          "binary_precision": 0.528624,
+          "binary_f1": 0.682927,
+          "macro_f1": 0.460556
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 434,
+          "fp": 387,
+          "tn": 63,
+          "fn": 16,
+          "scam_recall": 0.964444,
+          "benign_fpr": 0.86,
+          "binary_precision": 0.528624,
+          "binary_f1": 0.682927,
+          "macro_f1": 0.460556
+        }
+      }
+    },
+    {
+      "model": "csebuetnlp/banglishbert",
+      "view": "combined",
+      "banglish_norm": "raw",
+      "device": "cuda",
+      "best_epoch": 3,
+      "best_val_macro_f1": 0.990833,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 140,
+        "fp": 0,
+        "tn": 150,
+        "fn": 20,
+        "scam_recall": 0.875,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.933333,
+        "macro_f1": 0.935417,
+        "per_tactic_f1": {
+          "support_impersonation": 0.264706,
+          "otp_pin_extraction": 0.909091,
+          "fake_urgency": 0.4,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.643449,
+        "tactic_macro_f1_present_only": 0.643449,
+        "p50_latency_ms": 14.823,
+        "p95_latency_ms": 25.1108,
+        "mean_latency_ms": 16.8424
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.391892,
+          "otp_pin_extraction": 1.0,
+          "fake_urgency": 0.4,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.697973,
+        "tactic_macro_f1_present_only": 0.697973,
+        "p50_latency_ms": 14.823,
+        "p95_latency_ms": 25.1108,
+        "mean_latency_ms": 16.8424
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 450,
+          "fp": 448,
+          "tn": 2,
+          "fn": 0,
+          "scam_recall": 1.0,
+          "benign_fpr": 0.995556,
+          "binary_precision": 0.501114,
+          "binary_f1": 0.667656,
+          "macro_f1": 0.338253
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 450,
+          "fp": 448,
+          "tn": 2,
+          "fn": 0,
+          "scam_recall": 1.0,
+          "benign_fpr": 0.995556,
+          "binary_precision": 0.501114,
+          "binary_f1": 0.667656,
+          "macro_f1": 0.338253
+        }
+      }
+    },
+    {
+      "model": "csebuetnlp/banglishbert",
+      "view": "combined",
+      "banglish_norm": "canonical",
+      "device": "cuda",
+      "best_epoch": 2,
+      "best_val_macro_f1": 0.995413,
+      "skipped_empty_bn_rows": {
+        "train": 0,
+        "val": 0,
+        "test": 0
+      },
+      "test_neural_only": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 147,
+        "fp": 0,
+        "tn": 150,
+        "fn": 13,
+        "scam_recall": 0.91875,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 0.957655,
+        "macro_f1": 0.958061,
+        "per_tactic_f1": {
+          "support_impersonation": 0.367347,
+          "otp_pin_extraction": 0.942731,
+          "fake_urgency": 0.620155,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.732558,
+        "tactic_macro_f1_present_only": 0.732558,
+        "p50_latency_ms": 14.1665,
+        "p95_latency_ms": 18.0388,
+        "mean_latency_ms": 14.6253
+      },
+      "test_with_rule_fusion": {
+        "evaluated_samples": 310,
+        "scam_support": 160,
+        "benign_support": 150,
+        "tp": 160,
+        "fp": 0,
+        "tn": 150,
+        "fn": 0,
+        "scam_recall": 1.0,
+        "benign_fpr": 0.0,
+        "binary_precision": 1.0,
+        "binary_f1": 1.0,
+        "macro_f1": 1.0,
+        "per_tactic_f1": {
+          "support_impersonation": 0.461538,
+          "otp_pin_extraction": 1.0,
+          "fake_urgency": 0.620155,
+          "wrong_number_refund": 1.0
+        },
+        "per_tactic_support": {
+          "support_impersonation": 40,
+          "otp_pin_extraction": 120,
+          "fake_urgency": 40,
+          "wrong_number_refund": 40
+        },
+        "tactic_macro_f1": 0.770423,
+        "tactic_macro_f1_present_only": 0.770423,
+        "p50_latency_ms": 14.1665,
+        "p95_latency_ms": 18.0388,
+        "mean_latency_ms": 14.6253
+      },
+      "ood_eval": {
+        "neural_only": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 450,
+          "fp": 450,
+          "tn": 0,
+          "fn": 0,
+          "scam_recall": 1.0,
+          "benign_fpr": 1.0,
+          "binary_precision": 0.5,
+          "binary_f1": 0.666667,
+          "macro_f1": 0.333333
+        },
+        "with_rule_fusion": {
+          "evaluated_samples": 900,
+          "scam_support": 450,
+          "benign_support": 450,
+          "tp": 450,
+          "fp": 450,
+          "tn": 0,
+          "fn": 0,
+          "scam_recall": 1.0,
+          "benign_fpr": 1.0,
+          "binary_precision": 0.5,
+          "binary_f1": 0.666667,
+          "macro_f1": 0.333333
+        }
+      }
+    }
+  ]
+}
