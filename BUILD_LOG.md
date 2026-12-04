@@ -570,3 +570,15 @@ git push origin main
    - `weight_type=QuantType.QUInt8`
    - `nodes_to_exclude=collect_excluded_quant_nodes(...)` (excluding any node matching `embeddings` or `classifier`, keeping encoder attention/FFN `MatMul` layers quantized while preserving logit calibration).
 4. Kept the strict `compute_parity_metrics(..., fp32_max_tol=1e-3, int8_mean_tol=0.05)` assertion intact and added a unit test in `tests/test_week3_pipeline.py` verifying `collect_excluded_quant_nodes()` excludes embedding/classifier nodes while leaving encoder `MatMul` nodes quantized.
+
+
+---
+
+## Entry 10 — 2026-12-05: Skip Symbolic Shape Inference in `quant_pre_process` (`src/export_onnx.py`)
+
+### 1. Issue & Root Cause
+- On Colab, `quant_pre_process()` crashed during symbolic shape inference on ELECTRA (`csebuetnlp/banglabert`) due to the `Min(512, sequence_length)` position-embedding broadcast op.
+
+### 2. Fix & Verification
+- Passed `skip_symbolic_shape=True` to `quant_pre_process(...)` in `src/export_onnx.py` (retaining ONNX optimization and standard shape inference while bypassing symbolic shape inference), and recorded `"skip_symbolic_shape": True` in `export_metadata.json`.
+- Re-ran `python3 -m pytest -q` (101 tests passing).

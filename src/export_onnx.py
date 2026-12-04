@@ -435,10 +435,11 @@ def export_banglabert_to_onnx(
         quant_pre_process(
             input_model_path=str(fp32_path),
             output_model_path=str(prepped_path),
+            skip_symbolic_shape=True,
         )
     except TypeError:
         # Handle older onnxruntime signatures using positional args (input_model, output_model_path)
-        quant_pre_process(str(fp32_path), str(prepped_path))
+        quant_pre_process(str(fp32_path), str(prepped_path), skip_symbolic_shape=True)
 
     prepped_graph = onnx.load(str(prepped_path))
     excluded_nodes = collect_excluded_quant_nodes(
@@ -470,6 +471,7 @@ def export_banglabert_to_onnx(
         "attn_implementation": "eager",
         "quantization": {
             "quant_pre_process": True,
+            "skip_symbolic_shape": True,
             "op_types_to_quantize": ["MatMul"],
             "weight_type": "QUInt8",
             "excluded_node_patterns": ["embeddings", "classifier"],
