@@ -103,7 +103,7 @@ Output summary (all 60 tests passed in 0.96s):
 ```text
 platform darwin -- Python 3.13.5, pytest-8.3.4, pluggy-1.5.0 -- /opt/anaconda3/bin/python3
 cachedir: .pytest_cache
-rootdir: /Users/brintodas/Downloads/SheildCall BD
+rootdir: <workspace>
 configfile: pyproject.toml
 testpaths: tests
 plugins: anyio-4.16.0
@@ -261,7 +261,7 @@ Output (`pytest -v`):
 ```text
 platform darwin -- Python 3.13.5, pytest-8.3.4, pluggy-1.5.0 -- /opt/anaconda3/bin/python3
 cachedir: .pytest_cache
-rootdir: /Users/brintodas/Downloads/SheildCall BD
+rootdir: <workspace>
 configfile: pyproject.toml
 testpaths: tests
 plugins: anyio-4.16.0
@@ -655,7 +655,7 @@ git push origin main
    - *Fix:* Changed `web/rules.js` line 116 to `normalized.split(CLAUSE_SPLIT_RE)`. Re-running achieved `162/162` exact Python-vs-JS parity across rules, `alert_level`, `escalation_reason`, and `active_tactics`.
 
 2. **Chrome Browser Verification (`Step 6`) Blocked by macOS `EPERM` on `DevToolsActivePort`:**
-   - *Symptom:* Launched local HTTP server (`python3 -m http.server 8765 --directory web`) and invoked Antigravity's `browser` subagent. The `chrome_devtools` MCP server returned `EPERM: permission denied` reading `/Users/brintodas/Library/Application Support/Google/Chrome/DevToolsActivePort` (macOS TCC Files & Folders privacy gate).
+   - *Symptom:* Launched local HTTP server (`python3 -m http.server 8765 --directory web`) and invoked Antigravity's `browser` subagent. The `chrome_devtools` MCP server returned `EPERM: permission denied` reading `~/Library/Application Support/Google/Chrome/DevToolsActivePort` (macOS TCC Files & Folders privacy gate).
    - *Resolution:* Stopped the background HTTP server cleanly without bypassing macOS permissions or using CLI browser workarounds, added `test_app_js_dom_ids_and_relative_fetches_match_html_and_files()` + `node --check` static checks in `tests/test_week4_web.py`, and documented the macOS Settings step so live interactive Chrome DevTools verification can be re-run once host folder access is granted.
 
 ---
@@ -691,7 +691,7 @@ tests/test_week4_web.py: 5 passed
 ## Entry 12 — 2026-12-05: Live Chrome DevTools 4-Tab QA Verification Passed (`0` Console Errors, `0` Failed Fetches)
 
 ### 1. Verification Setup
-- **Local Server:** `python3 -m http.server 8765 --directory "/Users/brintodas/Downloads/SheildCall BD/web"` (stopped cleanly after QA)
+- **Local Server:** `python3 -m http.server 8765 --directory "./web"` (stopped cleanly after QA)
 - **Browser Runtime:** Google Chrome via `chrome_devtools` MCP (`127.0.0.1:9222`) after granting macOS Chrome `Files & Folders` access and enabling `chrome://inspect/#remote-debugging`
 
 ---
@@ -796,10 +796,10 @@ python3 -m pytest -q
 ---
 
 ### 2. Fixes Applied
-- [build_web_assets.py](file:///Users/brintodas/Downloads/SheildCall%20BD/src/build_web_assets.py): Updated `export_char_wb_logreg_json()` to train strictly on single-script `("bangla_only", "banglish_only")` views of `data/processed/train.jsonl` (retaining `assert_zero_family_leakage` against `val` and `test`), setting `"view": "bangla_and_banglish_single_script"`. Rebuilt `web/assets/char_wb_logreg.json` via `python3 -m src.build_web_assets`.
+- [`src/build_web_assets.py`](./src/build_web_assets.py): Updated `export_char_wb_logreg_json()` to train strictly on single-script `("bangla_only", "banglish_only")` views of `data/processed/train.jsonl` (retaining `assert_zero_family_leakage` against `val` and `test`), setting `"view": "bangla_and_banglish_single_script"`. Rebuilt `web/assets/char_wb_logreg.json` via `python3 -m src.build_web_assets`.
   - **Measured Score & Held-Out Verification:** On `test_heldout_families.jsonl`, single-script training achieves **`100.0%` recall (`160/160`) and `0.0%` benign FPR (`0/150`)** on both `bangla_only` and `banglish_only` views. On the exact screenshot utterance, `Wrong-Number Refund` rises from `48.9%` (`Green`) to **`79.0%` (`Yellow`, `wrong_number_refund` active)** while benign family speech stays **`5.5%–13.9%` (`Green`)**.
-- [app.js](file:///Users/brintodas/Downloads/SheildCall%20BD/web/app.js): Updated `scoreTextLocally()` to pass `scored.scamScore` to `fuseDecision()`, and updated `evaluateMicTranscript()` to honor `state.smsEngine === "onnx_int8" && state.onnxClassifier.isReady` and display `(ONNX WASM)` / `(TF-IDF)` in `#mic-latency-badge`.
-- [test_week4_web.py](file:///Users/brintodas/Downloads/SheildCall%20BD/tests/test_week4_web.py): Updated `test_js_char_wb_scorer_matches_sklearn()` for single-script training views and asserted the screenshot wrong-number refund phrase flags (`is_scam_alert=True`, `"wrong_number_refund"` active) while benign family transfer speech remains `"Green"`.
+- [`web/app.js`](./web/app.js): Updated `scoreTextLocally()` to pass `scored.scamScore` to `fuseDecision()`, and updated `evaluateMicTranscript()` to honor `state.smsEngine === "onnx_int8" && state.onnxClassifier.isReady` and display `(ONNX WASM)` / `(TF-IDF)` in `#mic-latency-badge`.
+- [`tests/test_week4_web.py`](./tests/test_week4_web.py): Updated `test_js_char_wb_scorer_matches_sklearn()` for single-script training views and asserted the screenshot wrong-number refund phrase flags (`is_scam_alert=True`, `"wrong_number_refund"` active) while benign family transfer speech remains `"Green"`.
 
 ---
 
@@ -887,7 +887,7 @@ git push origin main
 ---
 
 ### 2. Fixes Applied
-- [live/app.js](file:///Users/brintodas/Downloads/SheildCall%20BD/live/app.js) & [web/app.js](file:///Users/brintodas/Downloads/SheildCall%20BD/web/app.js):
+- [`live/app.js`](./live/app.js) & [`web/app.js`](./web/app.js):
   - Added mobile detection (`IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)`), setting `rec.continuous = !IS_MOBILE` so mobile uses discrete chunks paired with a fresh `new SpeechRecognition()` instance scheduled after `250 ms` inside `onend` (handling `NotAllowedError` pause cleanly on strict iOS Safari).
   - Rebuilt `sessionFinal` and `interim` cleanly across `event.results[0 .. length-1]` on every `onresult`, committing `sessionFinal` into `committedText` (`state.micFinalTranscript`) once at `onend` to prevent Android duplicate phrases.
   - Added automatic language fallback chain `["bn-BD", "bn-IN", "bn", "en-IN"]` on `language-not-supported`, plus clear non-silent status messages for `not-allowed`/`service-not-allowed`, `audio-capture`, and `network` errors (and Safari guidance on `CriOS`/`FxiOS`/`EdgiOS` in `live/app.js`).
@@ -899,3 +899,16 @@ git push origin main
 node --check live/app.js web/app.js && python3 -m pytest -q
 # 108 passed in 10.07s
 ```
+
+
+---
+
+## Entry 20 — 2026-12-05: Scrub Local Filesystem Paths to Relative Repo Links
+
+### 1. Changes Applied
+- [`README.md`](./README.md): Replaced local `file://` URL on `results/` with relative link `[results/](./results/)` so links render properly on GitHub.
+- [`implementation_plan.md`](./implementation_plan.md) & [`BUILD_LOG.md`](./BUILD_LOG.md): Replaced local home-directory paths (workspace, Downloads, Chrome TCC error, and `file://` path references) with relative repo paths (`./src/build_web_assets.py`, `./web/app.js`, `./live/app.js`, `./tests/test_week4_web.py`, `<workspace>`, `~/Library/Application Support/Google/Chrome/DevToolsActivePort`).
+
+### 2. Verification
+- Verified no local home-directory paths remain in tracked working-tree files.
+- Re-ran `python3 -m pytest -q` (`108 passed`).

@@ -1,8 +1,8 @@
 # ShieldCall BD — Week 4 Implementation Plan (Zero-Cost Static Web Demo, Real Benchmark Dashboard & Portfolio README)
 
 ## Goal
-Deliver Week 4 of **ShieldCall BD** in `/Users/brintodas/Downloads/SheildCall BD` strictly following `SPEC.md`:
-1. Ingest `/Users/brintodas/Downloads/onnx_export (1).json` into `results/onnx_export.json` and merge `/Users/brintodas/Downloads/asr_pipeline_eval (1).json` (`shamim1122/whisper-small-bangla-onnx`) + `/Users/brintodas/Downloads/asr_tugstugi.json` (`bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium`) into a unified `results/asr_pipeline_eval.json` while syncing the `GenerationConfig` (`language="bn"`, `task="transcribe"`, `max_new_tokens=96`, `no_repeat_ngram_size=3`) fix into `src/eval_asr_pipeline.py`.
+Deliver Week 4 of **ShieldCall BD** in the repository root strictly following `SPEC.md`:
+1. Ingest Colab `onnx_export (1).json` into `results/onnx_export.json` and merge `asr_pipeline_eval (1).json` (`shamim1122/whisper-small-bangla-onnx`) + `asr_tugstugi.json` (`bengaliAI/tugstugi_bengaliai-regional-asr_whisper-medium`) into a unified `results/asr_pipeline_eval.json` while syncing the `GenerationConfig` (`language="bn"`, `task="transcribe"`, `max_new_tokens=96`, `no_repeat_ngram_size=3`) fix into `src/eval_asr_pipeline.py`.
 2. Build `src/build_web_assets.py` to copy real `results/*.json` into `web/results/`, sync and chunk-annotate the 4 demo clips from `data/audio_eval/demo/` into `web/assets/demo/`, and export a leak-free `char_wb` (3–5) TF-IDF + LogisticRegression statistical scorer (`web/assets/char_wb_logreg.json`) trained strictly on `data/processed/train.jsonl`.
 3. Build a zero-cost, zero-backend static web app in `web/` (`index.html`, `styles.css`, `app.js`, `rules.js`, `fusion.js`) deployable to GitHub Pages and Hugging Face Static Spaces with all 4 modes:
    - **Mode 1 — SMS / WhatsApp Checker (Reliable Core):** Exact JS port of `src/rules.py` + `src/fusion.py`, real `char_wb` local classifier (`< 2 ms`), optional client-side INT8 ONNX Runtime Web / Transformers.js hook, risk gauge, tactic breakdown, and highlighted trigger spans.
@@ -16,7 +16,7 @@ Deliver Week 4 of **ShieldCall BD** in `/Users/brintodas/Downloads/SheildCall BD
 ## Ordered Execution Steps
 
 ### Step 1: Write Updated `implementation_plan.md` First
-- Save this plan in both `/Users/brintodas/.gemini/antigravity/brain/3533a467-7548-48d9-8f98-70de8efd1328/implementation_plan.md` and `/Users/brintodas/Downloads/SheildCall BD/implementation_plan.md` before editing any other files.
+- Save this plan in both the Antigravity artifact directory and `implementation_plan.md` at the repository root before editing any other files.
 
 ### Step 2: Merge Results JSONs, Sync `src/eval_asr_pipeline.py`, & Update Week 3 Tests
 - Copy `onnx_export (1).json` -> `results/onnx_export.json`.

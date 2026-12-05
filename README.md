@@ -62,7 +62,7 @@ To avoid inflated metrics caused by template memorization (`SPEC.md` Rule 1), ev
 
 ## 4. Real Benchmarks & Key Empirical Findings
 
-All tables below report **observed JSON outputs** in [`results/`](file:///Users/brintodas/Downloads/SheildCall%20BD/results) with zero mocked or interpolated figures.
+All tables below report **observed JSON outputs** in [`results/`](./results/) with zero mocked or interpolated figures.
 
 ### Table 1 — Held-Out Unseen Family Evaluation (`310` rows, `combined` Bangla + Banglish view)
 
