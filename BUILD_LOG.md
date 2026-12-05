@@ -871,3 +871,31 @@ git add .
 git commit -m "Add standalone live-mic-only site (live/) with shared rules, fusion and scorer"
 git push origin main
 ```
+
+
+---
+
+## Entry 19 — 2026-12-05: Fix Mobile Web Speech API Transcription (`live/app.js` & `web/app.js`)
+
+### 1. Root Causes on Mobile Browsers (Android Chrome & iOS Safari / WKWebView)
+1. **`continuous = true` breaks on mobile:** Android Chrome frequently stalls, drops interim words, or duplicates finalized text with `continuous = true`, and calling `rec.start()` again on an ended `SpeechRecognition` instance inside `onend` silently fails on mobile.
+2. **Swallowed `onerror` events in `live/app.js`:** `language-not-supported`, `network`, `audio-capture`, and permission errors were ignored silently while `onend` looped restarts with no user feedback.
+3. **Missing `bn-BD` language fallback:** Mobile OS speech engines without the `bn-BD` pack reject `bn-BD` instead of falling back to `bn-IN` / `bn`.
+4. **`event.resultIndex` duplication on Android:** Appending `r.isFinal` slices incrementally from `event.resultIndex` duplicated finalized chunks when Android Chrome re-emitted indices.
+5. **iOS third-party browsers (`CriOS`/`FxiOS`/`EdgiOS`):** Apple WKWebView omits Web Speech API; users need Safari on iPhone or Chrome on Android.
+
+---
+
+### 2. Fixes Applied
+- [live/app.js](file:///Users/brintodas/Downloads/SheildCall%20BD/live/app.js) & [web/app.js](file:///Users/brintodas/Downloads/SheildCall%20BD/web/app.js):
+  - Added mobile detection (`IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)`), setting `rec.continuous = !IS_MOBILE` so mobile uses discrete chunks paired with a fresh `new SpeechRecognition()` instance scheduled after `250 ms` inside `onend` (handling `NotAllowedError` pause cleanly on strict iOS Safari).
+  - Rebuilt `sessionFinal` and `interim` cleanly across `event.results[0 .. length-1]` on every `onresult`, committing `sessionFinal` into `committedText` (`state.micFinalTranscript`) once at `onend` to prevent Android duplicate phrases.
+  - Added automatic language fallback chain `["bn-BD", "bn-IN", "bn", "en-IN"]` on `language-not-supported`, plus clear non-silent status messages for `not-allowed`/`service-not-allowed`, `audio-capture`, and `network` errors (and Safari guidance on `CriOS`/`FxiOS`/`EdgiOS` in `live/app.js`).
+
+---
+
+### 3. Verification, Commit & Push
+```bash
+node --check live/app.js web/app.js && python3 -m pytest -q
+# 108 passed in 10.07s
+```
